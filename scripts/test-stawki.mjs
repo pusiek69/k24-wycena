@@ -12,6 +12,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { wycen } from '../src/engine/wycena.js';
 import { ROBOCIZNA, OPCJE, PLYTA_STANDARD } from '../src/firms/_domyslne.js';
 import { DOMYSLNE, PARAMETRY, scalUstawienia, zastosujUstawienia } from '../src/app/ustawienia.js';
@@ -144,6 +145,48 @@ test('lista parametrów panelu zgadza się z wartościami domyślnymi', () => {
   for (const p of PARAMETRY) {
     assert.ok(p.label && p.jednostka, `${p.klucz} bez opisu`);
     assert.equal(DOMYSLNE[p.klucz], p.domyslnie);
+  }
+});
+
+/* ═════ grupy stawek na ekranie panelu (priorytet 3, 28.11.2026) ═════ */
+
+test('każda stawka należy do dokładnie jednej grupy na ekranie panelu', async () => {
+  /*
+   * Grupy są układem EKRANU, nie częścią wyceny, dlatego stoją w panelu,
+   * a nie w PARAMETRY — ale to znaczy dwa miejsca do pamiętania przy nowej
+   * stawce. Ten test jest tym, co nie pozwala im się rozjechać po cichu:
+   * klucz bez grupy wpada do „Pozostałych" i kończy tutaj na czerwono.
+   */
+  const { STAWKI, GRUPY_STAWEK, GRUPA_RESZTA } = await import('../worker/panel.js');
+
+  assert.equal(STAWKI.length, PARAMETRY.length, 'panel pokazuje inną liczbę stawek niż PARAMETRY');
+
+  const wGrupach = GRUPY_STAWEK.flatMap((g) => g.klucze);
+  assert.equal(new Set(wGrupach).size, wGrupach.length, 'ten sam klucz w dwóch grupach');
+  for (const g of GRUPY_STAWEK) assert.ok(g.klucze.length, `grupa ${g.id} jest pusta`);
+  for (const k of wGrupach) {
+    assert.ok(PARAMETRY.some((p) => p.klucz === k), `grupa wskazuje nieistniejącą stawkę ${k}`);
+  }
+  for (const s of STAWKI) {
+    assert.notEqual(s.grupa, GRUPA_RESZTA.id,
+      `${s.klucz} nie ma grupy — dopisz go do GRUPY_STAWEK w worker/panel.js`);
+  }
+
+  // Kod bez wołania to kod martwy — lekcja z 30.08.2026.
+  const panel = fs.readFileSync(new URL('../worker/panel.js', import.meta.url), 'utf8');
+  assert.match(panel, /data-grupa="/, 'grupy nie trafiają na ekran');
+  assert.match(panel, /filtrujStawki\(/, 'szukajka stawek nigdy się nie uruchamia');
+});
+
+test('plakietkę „przykładowa" niesie opis stawki, a nie druga lista', async () => {
+  /*
+   * Gdy Dawid dopracuje cenę umywalki, skasuje zdanie „Wartość przykładowa"
+   * z PARAMETRY — i plakietka ma zgasnąć sama, bez szukania jej po panelu.
+   */
+  const { STAWKI } = await import('../worker/panel.js');
+  for (const s of STAWKI) {
+    assert.equal(!!s.przykladowa, /przykładow/i.test(s.opis || ''),
+      `${s.klucz}: plakietka i opis stawki się rozjechały`);
   }
 });
 

@@ -91,15 +91,86 @@ import {
  * pamiętać o dwóch miejscach — a klucz spoza tej listy panel po cichu
  * odrzucał przy zapisie. Jedno źródło prawdy zamyka tę klasę pomyłek.
  */
-const STAWKI = PARAMETRY.map(({ klucz, label, jednostka, domyslnie, krok, opis }) => ({
+/*
+ * GRUPY STAWEK NA EKRANIE (priorytet 3 z projektu panelu, 28.11.2026).
+ *
+ * 31 stawek jednym ciągiem to 3798 px przewijania na telefonie i żadnej
+ * podpowiedzi, gdzie szukać transportu. Grupy są WYŁĄCZNIE ukladem ekranu
+ * — kalkulator ich nie widzi — dlatego stoją tutaj, a nie w PARAMETRY.
+ *
+ * Nowa stawka nie może z tego ekranu wypaść po cichu, więc:
+ *   • klucz spoza grup ląduje w „Pozostałe" (widoczny, nie zgubiony),
+ *   • test-stawki.mjs pilnuje, żeby „Pozostałe" było puste i żeby każdy
+ *     klucz należał do dokładnie jednej grupy.
+ */
+export const GRUPY_STAWEK = [
+  {
+    id: 'obrobka',
+    tytul: 'Obróbka',
+    klucze: ['obrobkaBaza', 'obrobkaZaM2', 'obrobkaNaturalnaZaM2'],
+  },
+  {
+    id: 'montaz',
+    tytul: 'Montaż i dojazd',
+    klucze: ['montazBaza', 'montazZaM2', 'pomiar', 'transportKm', 'montazDzien', 'dodatkowaOsoba'],
+  },
+  {
+    id: 'zlew',
+    tytul: 'Zlew i otwory',
+    klucze: ['zlewPodblatowy', 'udzialNablatowego', 'otwor', 'zbrojenie'],
+  },
+  {
+    id: 'dodatki',
+    tytul: 'Dodatki i wykończenia',
+    klucze: [
+      'mat', 'listwa', 'krawedz', 'kanaliki', 'ociekaczSpad', 'ociekaczRowki',
+      'impregnacja', 'projektCad', 'podswietlenie', 'frezowanie', 'polerSpodu', 'nacieciaLed',
+    ],
+  },
+  {
+    id: 'plyta',
+    tytul: 'Płyta nakładana / licowana',
+    klucze: ['plytaNakladana', 'plytaLicowana'],
+  },
+  {
+    id: 'umywalki',
+    tytul: 'Umywalki',
+    klucze: ['umywalkaPogrubienieMb', 'umywalkaNiecka'],
+  },
+  {
+    id: 'rozkroj',
+    tytul: 'Rozkrój — parametry techniczne',
+    klucze: ['rzazMm', 'marginesPlytyMm'],
+  },
+];
+/* Kosz na klucze, których nikt nie przypisał do grupy. Ma zostawać pusty. */
+export const GRUPA_RESZTA = { id: 'inne', tytul: 'Pozostałe' };
+
+const GRUPA_KLUCZA = new Map();
+for (const g of GRUPY_STAWEK) for (const k of g.klucze) GRUPA_KLUCZA.set(k, g.id);
+
+/*
+ * „Wartość przykładowa" czytamy z opisu w PARAMETRY, a nie z drugiej listy
+ * tutaj — to ten sam zdanie, które zniknie, gdy Dawid dopracuje cenę, więc
+ * plakietka gasi się sama i nie ma czego zapomnieć.
+ */
+const PRZYKLADOWA = /przykładow/i;
+
+export const STAWKI = PARAMETRY.map(({ klucz, label, jednostka, domyslnie, krok, opis }) => ({
   klucz,
   label,
   jednostka,
   domyslnie,
+  grupa: GRUPA_KLUCZA.get(klucz) || GRUPA_RESZTA.id,
   ...(krok ? { krok } : {}),
   ...(opis ? { opis } : {}),
+  ...(PRZYKLADOWA.test(opis || '') ? { przykladowa: true } : {}),
 }));
 const KLUCZE_STAWEK = STAWKI.map((s) => s.klucz);
+/* Puste grupy nie jadą do panelu — inaczej Dawid dostaje akordeon bez treści. */
+const GRUPY_DLA_PANELU = [...GRUPY_STAWEK, GRUPA_RESZTA]
+  .map(({ id, tytul }) => ({ id, tytul, ile: STAWKI.filter((s) => s.grupa === id).length }))
+  .filter((g) => g.ile > 0);
 
 const CIASTKO = 'k24h_panel';
 const WAZNOSC_DNI = 30;
@@ -527,7 +598,7 @@ async function apiStawki(request, env) {
     const ile = await zapiszStawki(env, d.stawki, KLUCZE_STAWEK);
     return json({ ok: true, zapisanych: ile, stawki: await odczytajStawki(env) });
   }
-  return json({ ok: true, opis: STAWKI, stawki: await odczytajStawki(env) });
+  return json({ ok: true, opis: STAWKI, grupy: GRUPY_DLA_PANELU, stawki: await odczytajStawki(env) });
 }
 
 /**
@@ -1171,6 +1242,43 @@ margin:.25rem auto .75rem}
   #karta{padding-bottom:3.6rem}
   .karta-akcje{position:fixed;left:0;right:0;bottom:var(--dolny-wys,62px);z-index:22;
   margin:0;background:var(--karta);border-top:1px solid var(--linia);padding:.5rem .9rem}
+}
+
+/* ══════ STAWKI W GRUPACH (priorytet 3) ══════
+ *
+ * 31 pól jednym ciągiem to 3798 px na telefonie. Grupa to <details>:
+ * zwijanie dostajemy od przeglądarki, bez ani jednej linii JS.
+ */
+.grupa-stawek{background:var(--karta);border:1px solid var(--linia);border-radius:12px;
+box-shadow:var(--cien);margin-bottom:.5rem;overflow:hidden}
+.grupa-stawek summary{list-style:none;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;
+padding:.65rem .9rem;cursor:pointer;font-weight:600;font-size:.95rem;min-height:44px}
+.grupa-stawek summary::-webkit-details-marker{display:none}
+.grupa-stawek summary:hover{background:var(--akcent-tlo)}
+.grupa-stawek summary .strzalka{margin-left:auto;color:var(--szary);transition:transform .15s}
+.grupa-stawek[open] summary .strzalka{transform:rotate(90deg)}
+.grupa-stawek .stawki-siatka{padding:.2rem .9rem .8rem}
+.grupa-licznik{font-size:.76rem;font-weight:600;color:var(--szary);background:var(--pole);
+border:1px solid var(--linia);border-radius:999px;padding:.05rem .45rem;
+font-variant-numeric:tabular-nums}
+/* [hidden] MUSI wygrac z label.stawka{display:block} - inaczej szukajka
+   chowa pole tylko w DOM-ie, a Dawid dalej je widzi na ekranie. */
+label.stawka[hidden],.grupa-stawek[hidden]{display:none}
+.grupa-stawek .sms-pola{padding:0 .9rem .7rem}
+.grupa-stawek .sms-pola p{margin:.2rem 0}
+/* Stawka, której Dawid jeszcze nie potwierdził: czerwona obwódka pola
+   i słowo pod nim, żeby nie trafiła do klienta jako pewnik. */
+label.stawka.przykladowa input{border-color:var(--czerwony)}
+.przykladowa-slowo{display:block;color:var(--czerwony)}
+/* Przy 31 polach „Zapisz" na samym końcu znaczy przewijanie w ślepo. */
+.pasek-zapisu{position:sticky;bottom:0;z-index:6;display:flex;gap:.5rem;align-items:center;
+flex-wrap:wrap;background:var(--karta);border-top:1px solid var(--linia);
+margin:.9rem -1.8rem 0;padding:.6rem 1.8rem}
+.pasek-zapisu .mini{margin:0 0 0 auto}
+@media (max-width:899px){
+  /* Nad dolnym menu, dokładnie tak jak pasek „Zadzwoń" na karcie klienta. */
+  .pasek-zapisu{margin:.9rem -.9rem 0;padding:.6rem .9rem;bottom:var(--dolny-wys,62px)}
+  .pasek-zapisu .mini{margin:0;width:100%}
 }
 `;
 
@@ -1923,31 +2031,101 @@ function kartaHtml(k, dzis){
     '</div></article>';
 }
 
-var STAWKI_OPIS = [], STAWKI_WART = {};
+var STAWKI_OPIS = [], STAWKI_WART = {}, STAWKI_GRUPY = [], stawkiNarysowane = false;
+
+var STRZALKA_GRUPY = '<svg class="strzalka" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+var LUPA_STAWEK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>';
+
+/* Szukajka stawek ma trafiać też bez ogonków — Dawid pisze „montaz". */
+var OGONKI = {'\u0105':'a','\u0107':'c','\u0119':'e','\u0142':'l','\u0144':'n','\u00f3':'o','\u015b':'s','\u017a':'z','\u017c':'z'};
+function bezOgonkow(t){
+  var s = String(t == null ? '' : t).toLowerCase(), w = '', i;
+  for(i = 0; i < s.length; i++){ w += (OGONKI[s.charAt(i)] || s.charAt(i)); }
+  return w;
+}
+function slowaStawki(s){
+  return bezOgonkow(s.label + ' ' + s.jednostka + ' ' + (s.opis || '') + ' ' + s.klucz);
+}
+
+function stawkaHtml(s){
+  var v = (STAWKI_WART[s.klucz] !== undefined) ? STAWKI_WART[s.klucz] : s.domyslnie;
+  var domyslna = Number(v) === Number(s.domyslnie);
+  /*
+   * Przeliczenie pod polem (16.09.2026). W polu stoi kwota BRUTTO PRZY 23%,
+   * a cennik Dawida jest podany netto i brutto przy 8% — bez tej podpowiedzi
+   * nie da sie porownac jednego z drugim inaczej niz kalkulatorem w reku.
+   */
+  var kwota = Number(v) || 0;
+  var przelicznik = /rzaz|margines|udzial/.test(s.klucz) ? '' :
+    '<span class="mini przelicznik">= ' + (kwota / 1.23).toFixed(2).replace('.', ',') + ' z\u0142 netto \u00b7 '
+    + ((kwota / 1.23) * 1.08).toFixed(2).replace('.', ',') + ' z\u0142 brutto (8%)</span>';
+  return '<label class="stawka' + (s.przykladowa ? ' przykladowa' : '') + '">' + esc(s.label) +
+    '<span class="mini"> \u2014 ' + esc(s.jednostka) + (s.opis ? ' \u00b7 ' + esc(s.opis) : '') + '</span>' +
+    '<input type="number" step="' + (s.krok || 1) + '" min="0" data-stawka="' + s.klucz + '" value="' + v + '">' +
+    przelicznik +
+    (s.przykladowa ? '<span class="mini przykladowa-slowo">warto\u015b\u0107 przyk\u0142adowa \u2014 do potwierdzenia</span>' : '') +
+    (domyslna ? '' : '<span class="mini zmieniona">zmieniona (domy\u015blnie ' + s.domyslnie + ')</span>') +
+    '</label>';
+}
+
+/*
+ * SZUKAJKA STAWEK ukrywa pola, a NIE przerysowuje ekranu. Przerysowanie
+ * wyrzuciloby kwote, ktora Dawid wlasnie wpisal i jeszcze nie zapisal.
+ */
+function filtrujStawki(fraza){
+  var f = bezOgonkow(fraza || '').trim();
+  var trafione = {}, widoczne = 0;
+  STAWKI_OPIS.forEach(function(s){
+    var pole = document.querySelector('[data-stawka="' + s.klucz + '"]');
+    if(!pole) return;
+    var pasuje = !f || slowaStawki(s).indexOf(f) !== -1;
+    pole.parentElement.hidden = !pasuje;
+    if(pasuje){ trafione[s.grupa] = (trafione[s.grupa] || 0) + 1; widoczne++; }
+  });
+  [].forEach.call(document.querySelectorAll('#stawki [data-grupa]'), function(d){
+    var ile = trafione[d.getAttribute('data-grupa')] || 0;
+    var wszystkie = Number(d.getAttribute('data-ile')) || 0;
+    var licznik = d.querySelector('.grupa-licznik');
+    if(licznik) licznik.textContent = f ? (ile + ' z ' + wszystkie) : String(wszystkie);
+    d.hidden = !!f && ile === 0;
+    /* Przy szukaniu grupy otwieraja sie same; po wyczyszczeniu pola
+       wracaja do tego, co Dawid sam zwinal lub rozwinal. */
+    if(f){
+      if(d.dataset.bylo === undefined) d.dataset.bylo = d.open ? '1' : '';
+      d.open = true;
+    } else if(d.dataset.bylo !== undefined){
+      d.open = d.dataset.bylo === '1';
+      delete d.dataset.bylo;
+    }
+  });
+  var sms = document.getElementById('stawki-sms');
+  if(sms) sms.hidden = !!f;
+  var pusto = document.getElementById('stawki-pusto');
+  if(pusto) pusto.hidden = !(f && widoczne === 0);
+}
 
 async function rysujStawki(){
+  /* Stawki nie zaleza od danych listy, a rysuj() chodzi po kazdym zapisie
+     Drugie rysowanie wyrzuciloby wpisana kwote i wyczyscilo szukajke. */
+  if(stawkiNarysowane) return;
   if(!STAWKI_OPIS.length){
     var d = await (await fetch('/panel/api/stawki')).json();
-    STAWKI_OPIS = d.opis || []; STAWKI_WART = d.stawki || {};
+    STAWKI_OPIS = d.opis || []; STAWKI_WART = d.stawki || {}; STAWKI_GRUPY = d.grupy || [];
   }
-  var pola = STAWKI_OPIS.map(function(s){
-    var v = (STAWKI_WART[s.klucz] !== undefined) ? STAWKI_WART[s.klucz] : s.domyslnie;
-    var domyslna = Number(v) === Number(s.domyslnie);
-    /*
-     * Przeliczenie pod polem (16.09.2026). W polu stoi kwota BRUTTO PRZY 23%,
-     * a cennik Dawida jest podany netto i brutto przy 8% — bez tej podpowiedzi
-     * nie da sie porownac jednego z drugim inaczej niz kalkulatorem w reku.
-     */
-    var kwota = Number(v) || 0;
-    var przelicznik = /rzaz|margines|udzial/.test(s.klucz) ? '' :
-      '<span class="mini przelicznik">= ' + (kwota / 1.23).toFixed(2).replace('.', ',') + ' zl netto · '
-      + ((kwota / 1.23) * 1.08).toFixed(2).replace('.', ',') + ' zl brutto (8%)</span>';
-    return '<label class="stawka">' + esc(s.label) +
-      '<span class="mini"> \u2014 ' + esc(s.jednostka) + (s.opis ? ' \u00b7 ' + esc(s.opis) : '') + '</span>' +
-      '<input type="number" step="' + (s.krok || 1) + '" min="0" data-stawka="' + s.klucz + '" value="' + v + '">' +
-      przelicznik +
-      (domyslna ? '' : '<span class="mini zmieniona">zmieniona (domy\u015blnie ' + s.domyslnie + ')</span>') +
-      '</label>';
+  if(!STAWKI_OPIS.length) return;   // nie udalo sie wczytac - probujemy ponownie
+
+  var grupy = STAWKI_GRUPY.map(function(g){
+    var wGrupie = STAWKI_OPIS.filter(function(s){ return s.grupa === g.id; });
+    var przykladowe = wGrupie.some(function(s){ return s.przykladowa; });
+    /* Otwarte od razu: pierwsza grupa (Obrobka) i kazda z wartosciami
+       przykladowymi - ostrzezenie ma byc widoczne bez klikania. */
+    var otwarta = przykladowe || g.id === STAWKI_GRUPY[0].id;
+    return '<details class="grupa-stawek" data-grupa="' + g.id + '" data-ile="' + wGrupie.length + '"' +
+      (otwarta ? ' open' : '') + '><summary>' + esc(g.tytul) +
+      ' <span class="grupa-licznik">' + wGrupie.length + '</span>' +
+      (przykladowe ? ' <span class="znacznik uwaga">warto\u015bci przyk\u0142adowe</span>' : '') +
+      STRZALKA_GRUPY + '</summary>' +
+      '<div class="stawki-siatka">' + wGrupie.map(stawkaHtml).join('') + '</div></details>';
   }).join('');
 
   [['sms-auto','/panel/api/sms-auto'], ['sms-dawid','/panel/api/sms-dawid']].forEach(function(para){
@@ -1960,18 +2138,27 @@ async function rysujStawki(){
   });
   document.getElementById('stawki').innerHTML =
     '<h2>Stawki zak\u0142adu</h2>' +
-    '<div class="lejek" id="stawki-tresc">' +
-      '<p class="mini">Kwoty brutto przy 23% \u2014 kalkulator sam schodzi do stawki wariantu ' +
-      '(8% z monta\u017cem). Zmiana dzia\u0142a od razu, tak\u017ce w wycenach klient\u00f3w.</p>' +
-      '<div class="stawki-siatka">' + pola + '</div>' +
-      '<p><button class="btn" type="button" id="stawki-zapisz">Zapisz stawki</button> ' +
-      '<button class="btn cichy" type="button" id="stawki-test">Wycena testowa \u2197</button></p>' +
+    '<p class="mini">Kwoty brutto przy 23% \u2014 kalkulator sam schodzi do stawki wariantu ' +
+    '(8% z monta\u017cem). Zmiana dzia\u0142a od razu, tak\u017ce w wycenach klient\u00f3w. ' +
+    'Ceny kamienia zmienia si\u0119 w cenniku, nie tutaj.</p>' +
+    '<div class="szukajka">' + LUPA_STAWEK +
+    '<input id="stawki-szukaj" type="search" aria-label="Znajd\u017a stawk\u0119" ' +
+    'placeholder="Znajd\u017a stawk\u0119, np. transport"></div>' +
+    grupy +
+    '<p class="mini" id="stawki-pusto" hidden>\u017badna stawka nie pasuje do tego s\u0142owa.</p>' +
+    '<details class="grupa-stawek" id="stawki-sms"><summary>Powiadomienia SMS' +
+    STRZALKA_GRUPY + '</summary><div class="sms-pola">' +
       '<p class="mini"><label style="display:inline-flex;align-items:center;gap:.4rem;min-height:40px">' +
-      '<input type="checkbox" id="sms-auto"> \u{1F4F1} SMS do klienta po wys\u0142aniu wyceny (automatycznie, gdy karta ma numer)</label></p>' +
+      '<input type="checkbox" id="sms-auto"> SMS do klienta po wys\u0142aniu wyceny (automatycznie, gdy karta ma numer)</label></p>' +
       '<p class="mini"><label style="display:inline-flex;align-items:center;gap:.4rem;min-height:40px">' +
-      '<input type="checkbox" id="sms-dawid"> \u{1F514} SMS do mnie (796 991 128) o nowej wycenie i wiadomo\u015bci klienta</label></p>' +
-      '<p class="mini" id="stawki-info"></p>' +
+      '<input type="checkbox" id="sms-dawid"> SMS do mnie (796 991 128) o nowej wycenie i wiadomo\u015bci klienta</label></p>' +
+    '</div></details>' +
+    '<div class="pasek-zapisu">' +
+      '<button class="btn" type="button" id="stawki-zapisz">Zapisz stawki</button> ' +
+      '<button class="btn cichy" type="button" id="stawki-test">Wycena testowa \u2197</button> ' +
+      '<span class="mini" id="stawki-info">zmiany dzia\u0142aj\u0105 od razu w kalkulatorze</span>' +
     '</div>';
+  stawkiNarysowane = true;
 }
 
 
@@ -3209,13 +3396,14 @@ document.addEventListener('click', async function(e){
 
 /* Przelicznik pod polem stawki ma nadazac za wpisywaniem, a nie za zapisem. */
 document.addEventListener('input', function(e){
+  if(e.target && e.target.id === 'stawki-szukaj'){ filtrujStawki(e.target.value); return; }
   var pole = e.target.closest ? e.target.closest('[data-stawka]') : null;
   if(!pole) return;
   var nota = pole.parentElement.querySelector('.przelicznik');
   if(!nota) return;
   var k = Number(pole.value) || 0;
-  nota.textContent = '= ' + (k / 1.23).toFixed(2).replace('.', ',') + ' zl netto · '
-    + ((k / 1.23) * 1.08).toFixed(2).replace('.', ',') + ' zl brutto (8%)';
+  nota.textContent = '= ' + (k / 1.23).toFixed(2).replace('.', ',') + ' z\u0142 netto · '
+    + ((k / 1.23) * 1.08).toFixed(2).replace('.', ',') + ' z\u0142 brutto (8%)';
 });
 
 document.addEventListener('change', function(e){
