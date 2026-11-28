@@ -1001,7 +1001,6 @@ border:1px solid var(--linia);color:var(--szary);margin-right:.3rem}
 .akcje a,.akcje button{flex:1;text-align:center;text-decoration:none;padding:.55rem .3rem;
 border-radius:9px;border:1px solid var(--linia);background:var(--pole);color:inherit;cursor:pointer}
 .akcje a.dzwon{background:var(--akcent);border-color:var(--akcent);color:#fff;font-weight:600}
-.szczegoly{margin-top:.7rem;border-top:1px solid var(--linia);padding-top:.7rem}
 label{display:block;font-size:.78rem;color:var(--szary);margin:.55rem 0 .2rem}
 /* Kolor podajemy JAWNIE, nie przez inherit — patrz uwaga przy <option>. */
 select,input,textarea{width:100%;padding:.5rem;border:1px solid var(--linia);border-radius:9px;
@@ -1143,6 +1142,36 @@ margin:.25rem auto .75rem}
 /* „Dodaj klienta" jest teraz osobnym widokiem, wiec przycisk rozwijajacy
    formularz w samej sekcji nie ma co robic - formularz otwiera sie sam. */
 #reczny-pokaz{display:none}
+
+/* ══════ KARTA KLIENTA JAKO OSOBNY EKRAN (priorytet 2) ══════
+ *
+ * Karta rozwijala sie W SRODKU listy i na telefonie miala ~1500 px: zeby
+ * obejrzec piatego klienta, trzeba bylo przewinac czterech i wrocic.
+ * Teraz jest osobnym widokiem z „← Wróć".
+ */
+.karta-wroc{margin:0 0 .9rem}
+.karta-tytul{display:flex;align-items:baseline;gap:.55rem;flex-wrap:wrap}
+.karta-tytul b{font-size:1.25rem;line-height:1.25}
+.karta-tytul .kwota{margin-left:auto;font-size:1.05rem}
+.karta-plakietki{margin-top:.5rem}
+/* Na szerokim ekranie trzy przyciski rozciagniete na 900 px to za duzo
+   ciezaru jak na jeden numer telefonu. */
+@media (min-width:900px){.karta-akcje{max-width:34rem}}
+.karta-komunikat{margin:.9rem 0 0}
+/* „Skasuj kartę…" daleko od „Zapisz zmiany" i za kreska - to jedyna
+   akcja na tym ekranie, ktorej nie da sie cofnac. */
+.karta-kasuj{margin-top:2.2rem;border-top:1px solid var(--linia);padding-top:.9rem}
+.btn.niebezpieczny{color:var(--czerwony)}
+.btn.niebezpieczny:hover{border-color:var(--czerwony)}
+
+@media (max-width:899px){
+  /* Pasek Zadzwon / SMS / Mail zostaje pod palcem przez caly czas czytania
+     karty - to jest ekran, z ktorego sie dzwoni. Wysokosc dolnego paska
+     mierzy skrypt (--dolny-wys), zeby nie wpisywac jej tu na sztywno. */
+  #karta{padding-bottom:3.6rem}
+  .karta-akcje{position:fixed;left:0;right:0;bottom:var(--dolny-wys,62px);z-index:22;
+  margin:0;background:var(--karta);border-top:1px solid var(--linia);padding:.5rem .9rem}
+}
 `;
 
 const stronaLogowania = (blad = '') => `<!doctype html><html lang="pl"><head>
@@ -1216,6 +1245,7 @@ try{var m=localStorage.getItem('k24h-motyw');if(m)document.documentElement.setAt
   <section id="wyprzedaz"></section>
   <section id="partnerzy"></section>
   <section id="zakupy"></section>
+  <section id="karta"></section>
   <section id="zgloszenia">
     <h2>Wszystkie zgłoszenia</h2>
     <div class="filtry">
@@ -1292,27 +1322,68 @@ var WIDOKI = {
   partnerzy:  {tytul:'Partnerzy',          sekcje:['partnerzy']},
   reakcje:    {tytul:'Reakcje na wyceny',  sekcje:['reakcje']},
   stawki:     {tytul:'Stawki zakładu',     sekcje:['stawki']},
-  zakupy:     {tytul:'Zakupy (Trello)',    sekcje:['zakupy']}
+  zakupy:     {tytul:'Zakupy (Trello)',    sekcje:['zakupy']},
+  /* Karta nie ma swojej pozycji w menu - podswietla „Zgłoszenia", bo stamtad
+     sie na nia wchodzi. Adres niesie numer karty: #karta-123. */
+  karta:      {tytul:'Karta klienta',      sekcje:['karta'], menu:'zgloszenia'}
 };
 var widokAktywny = 'dzis';
+/* Dokad wraca „← Wróć" - na Dzis albo na Zgloszenia, zaleznie od tego,
+   skad Dawid wszedl na karte. */
+var widokPoKarcie = 'zgloszenia';
 
 function pokaz(nazwa, bezPrzewijania){
   if(!WIDOKI[nazwa]) nazwa = 'dzis';
+  if(nazwa !== 'karta'){
+    /* Wyjscie z karty. Bez zerowania kazde wczytaj() dociagaloby ja
+       z serwera, choc nikt na nia nie patrzy. */
+    otwarta = null;
+    if(nazwa !== 'dodaj') widokPoKarcie = nazwa;
+  }
   widokAktywny = nazwa;
   var sekcje = WIDOKI[nazwa].sekcje;
   [].forEach.call(document.querySelectorAll('main > section'), function(s){
     s.classList.toggle('aktywny', sekcje.indexOf(s.id) !== -1);
   });
+  var podswietl = WIDOKI[nazwa].menu || nazwa;
   [].forEach.call(document.querySelectorAll('[data-widok]'), function(a){
-    a.classList.toggle('aktywny', a.getAttribute('data-widok') === nazwa);
+    a.classList.toggle('aktywny', a.getAttribute('data-widok') === podswietl);
   });
   var tyt = document.getElementById('tytul-widoku');
   if(tyt) tyt.textContent = WIDOKI[nazwa].tytul;
   /* „Dodaj klienta" to teraz widok, a nie sekcja z przyciskiem - formularz
      ma stac otwarty od wejscia, inaczej ekran bylby pusty. */
   if(nazwa === 'dodaj' && !recznyOtwarty){ recznyOtwarty = true; formularzReczny(); }
-  if(location.hash !== '#' + nazwa) history.replaceState(null, '', '#' + nazwa);
+  var adres = '#' + nazwa + (nazwa === 'karta' && otwarta ? '-' + otwarta : '');
+  if(location.hash !== adres) history.replaceState(null, '', adres);
   if(!bezPrzewijania) window.scrollTo(0, 0);
+}
+
+/* Wejscie na karte. „odRazu === false" przy starcie strony: lista statusow
+   przyjezdza dopiero z wczytaj(), wiec karte rysuje potem rysuj(). */
+function otworzKarte(id, odRazu){
+  otwarta = Number(id);
+  var sek = document.getElementById('karta');
+  if(sek) sek.innerHTML = '<p class="pusto">Wczytuję kartę…</p>';
+  pokaz('karta');
+  if(odRazu !== false) pokazKarte(otwarta);
+}
+
+/* Adres #karta-123 ma dzialac po odswiezeniu i z zakladki. Samo „#karta"
+   bez numeru nie jest dokad isc - spada na widok startowy. */
+function zHasza(){
+  var s = (location.hash || '').replace(/^#/, '');
+  var m = /^karta-([0-9]+)$/.exec(s);
+  if(m) return {widok:'karta', id:Number(m[1])};
+  return {widok: (WIDOKI[s] && s !== 'karta') ? s : '', id:0};
+}
+
+/* Dolny pasek na telefonie ma zmienna wysokosc (zalezy od obszaru
+   bezpiecznego), a przyklejony pasek karty musi stanac DOKLADNIE nad nim. */
+function zmierzDolnyPasek(){
+  var d = document.querySelector('.dolny');
+  var h = (d && d.offsetHeight) || 0;
+  document.documentElement.style.setProperty('--dolny-wys', h + 'px');
 }
 
 function licznikNav(id, ile){
@@ -1376,9 +1447,13 @@ function startNawigacji(){
 
   /* Wejscie z zakladki albo „wstecz" w przegladarce. */
   window.addEventListener('hashchange', function(){
-    var n = (location.hash || '').slice(1);
-    if(WIDOKI[n] && n !== widokAktywny) pokaz(n);
+    var c = zHasza();
+    if(c.widok === 'karta'){ if(c.id !== otwarta) otworzKarte(c.id); return; }
+    if(c.widok && c.widok !== widokAktywny) pokaz(c.widok);
   });
+
+  zmierzDolnyPasek();
+  window.addEventListener('resize', zmierzDolnyPasek);
 
   /* Szukajka w menu i szukajka nad lista zgloszen to JEDEN filtr: wartosc
      trzyma #f-szukaj (z niego czyta filtry()), a pole w menu jest tylko
@@ -1394,8 +1469,9 @@ function startNawigacji(){
     czasNav = setTimeout(wczytaj, 350);
   });
 
-  var start = (location.hash || '').slice(1);
-  pokaz(WIDOKI[start] ? start : 'dzis');
+  var start = zHasza();
+  if(start.widok === 'karta') otworzKarte(start.id, false);
+  else pokaz(start.widok || 'dzis');
 }
 
 /* Lista wyboru z zaznaczona wartoscia - uzywana przy kategorii i typie plyty. */
@@ -1473,7 +1549,7 @@ function rysuj(){
     doListy.length ? doListy.map(function(k){ return kartaHtml(k, false); }).join('')
                    : '<p class="pusto">Brak zgłoszeń dla tych filtrów.</p>';
 
-  if(otwarta) pokazSzczegoly(otwarta, true);
+  if(otwarta) pokazKarte(otwarta);
 }
 
 /* ═══════════════════ KLIENT Z BIURA (zlecenie Dawida, 16.09.2026) ══════
@@ -1762,19 +1838,15 @@ async function zapiszRecznego(){
    */
   recznyOtwarty = false;
   formularzReczny();
-  otwarta = Number(odp.id);
-  await wczytaj();
-  var boks = document.getElementById('sz-' + odp.id);
-  if(boks) boks.hidden = false;
-  var karta = document.querySelector('.karta[data-id="' + odp.id + '"]');
-  if(karta) karta.scrollIntoView({block:'center'});
 
-  // Komunikat zostaje na ekranie zamiast okienka alert(): Dawid ma obie
-  // ręce zajęte klientem, a okienko trzeba jeszcze zamknąć.
-  document.getElementById('reczny-formularz').innerHTML =
-    '<div class="lejek"><span class="mini">' + (odp.istnial
-      ? 'Ten klient już był w bazie — otworzyłem jego kartę niżej i dopisałem notatkę. Nic się nie zdublowało.'
-      : 'Dodane. Karta jest otwarta niżej.') + '</span></div>';
+  /* Po zapisie ladujemy wprost na karcie nowego klienta - to i tak jest
+     nastepny krok (notatka, termin, telefon). Komunikat jedzie z nami
+     zamiast okienka alert(): Dawid ma obie rece zajete klientem. */
+  komunikatKarty = odp.istnial
+    ? 'Ten klient już był w bazie — to jego karta, dopisałem notatkę. Nic się nie zdublowało.'
+    : 'Dodane. To jest karta nowego klienta.';
+  otworzKarte(Number(odp.id), false);
+  await wczytaj();
 }
 
 
@@ -1794,7 +1866,9 @@ function oczkoOferty(k){
     ' title="Otwarcia oferty - ' + esc(kiedy) + '">👁 ' + ile + '</span>';
 }
 
-function kartaHtml(k, dzis){
+/* Plakietki klienta. Jedno miejsce dla listy i dla karty - inaczej przy
+   kazdej zmianie reguly trzeba by pamietac o dwoch. */
+function plakietkiKarty(k){
   var flagi = (k.flagi||[]).map(function(f){ return '<span class="znacznik flaga">' + esc(opisFlagi(f)) + '</span>'; }).join('');
   if(k.feedback) flagi = znacznikFeedbacku(k) + flagi;
   // PILNE idzie PRZED wszystkim innym - to jest ta jedna rzecz, po ktorej
@@ -1817,7 +1891,11 @@ function kartaHtml(k, dzis){
   // Skad wzieła sie karta. Idzie na KONIEC rzedu plakietek: to informacja
   // o pochodzeniu, a nie sygnal operacyjny jak PILNE czy NIE DZWONIC.
   if(k.reczny) flagi = flagi + '<span class="znacznik reczny">DODANY RĘCZNIE</span>';
-  flagi = oczkoOferty(k) + flagi;
+  return flagi;
+}
+
+function kartaHtml(k, dzis){
+  var flagi = oczkoOferty(k) + plakietkiKarty(k);
   var goracy = (k.feedback === 'pasuje' || k.termin === 'pilne') && (k.status === 'nowy' || k.status === 'cieply');
   return '<article class="karta' + (dzis ? ' dzis' : '') + (goracy ? ' goracy' : '') + '" data-id="' + k.id + '">' +
     '<div class="gora"><div class="kto"><b>' + esc(k.imie || 'Klient') + ' · ' + esc(k.miejscowosc || '—') + '</b>' +
@@ -1841,8 +1919,8 @@ function kartaHtml(k, dzis){
         '>Zadzwoń</a>' +
       '<a href="sms:' + esc(tel(k.telefon)) + '">SMS</a>' +
       (k.email ? '<a href="mailto:' + esc(k.email) + '">Mail</a>' : '') +
-      '<button type="button" data-rozwin="' + k.id + '">Szczegóły</button>' +
-    '</div><div class="szczegoly" id="sz-' + k.id + '" hidden></div></article>';
+      '<button type="button" data-karta="' + k.id + '">Otwórz</button>' +
+    '</div></article>';
 }
 
 var STAWKI_OPIS = [], STAWKI_WART = {};
@@ -2588,12 +2666,15 @@ function opisFlagi(f){
          f === 'telefon' ? 'numer nie ma 9 cyfr' : f;
 }
 
-async function pokazSzczegoly(id, cicho){
-  var boks = document.getElementById('sz-' + id);
+/* Jednorazowy komunikat nad karta („Zapisane", „ten klient juz byl w bazie").
+   Nie alert() - Dawid ma obie rece zajete klientem. */
+var komunikatKarty = '';
+
+async function pokazKarte(id){
+  var boks = document.getElementById('karta');
   if(!boks) return;
-  if(!cicho) boks.hidden = false;
   var k = await (await fetch('/panel/api/karta?id=' + id)).json();
-  if(k.error) return;
+  if(k.error){ boks.innerHTML = '<p class="pusto">' + esc(k.error) + '</p>'; return; }
 
   var opcje = STATUSY.map(function(s){
     return '<option value="' + s.id + '"' + (s.id === k.status ? ' selected' : '') + '>' + esc(s.nazwa) + '</option>';
@@ -2645,22 +2726,51 @@ async function pokazSzczegoly(id, cicho){
       godzina(n.utworzono) + '</span><br>' + esc(n.tresc) + '</li>';
   }).join('') || '<li class="mini">Brak notatek.</li>';
 
+  var plakietki = plakietkiKarty(k);
+  var komunikat = komunikatKarty
+    ? '<p class="lejek mini karta-komunikat">' + esc(komunikatKarty) + '</p>' : '';
+  komunikatKarty = '';
+
   boks.innerHTML =
-    '<label for="st-' + id + '">Status</label><select id="st-' + id + '" data-pole="status">' + opcje + '</select>' +
-    '<label for="od-' + id + '">Oddzwonić kiedy</label>' +
-    '<input id="od-' + id + '" type="date" data-pole="oddzwonic" value="' + esc(k.oddzwonic || '') + '">' +
-    '<label for="nt-' + id + '">Nowa notatka</label>' +
-    '<textarea id="nt-' + id + '" placeholder="Co ustaliliście?"></textarea>' +
-    '<p><button class="btn" type="button" data-zapisz="' + id + '">Zapisz</button> ' +
-    '<button class="btn cichy" type="button" data-kasuj="' + id + '">Skasuj kartę</button></p>' +
+    '<p class="karta-wroc"><button class="btn cichy" type="button" id="karta-wroc">← Wróć</button></p>' +
+    '<div class="karta-tytul"><b>' + esc(k.imie || 'Klient') + '</b>' +
+      '<span class="mini">' + esc(k.miejscowosc || '—') + '</span>' +
+      '<span class="kwota">' +
+        (k.wycen ? zl(k.kwota) : '<span class="mini">bez wyceny</span>') + '</span></div>' +
+    '<p class="mini">' + esc(k.statusNazwa) + ' · zgłoszenie ' + dzien(k.utworzono) +
+      (k.tematNazwa ? ' · ' + esc(k.tematNazwa) : '') +
+      (k.termin ? ' · termin: ' + esc(krotkiTermin(k.termin)) : '') +
+      (k.oddzwonic ? ' · oddzwonić ' + esc(k.oddzwonic) : '') + '</p>' +
+    (plakietki ? '<div class="karta-plakietki">' + plakietki + '</div>' : '') +
+    komunikat +
+    /* Na telefonie ten pasek jest przyklejony nad dolnym menu (CSS) - karta
+       to ekran, z ktorego sie dzwoni, wiec numer ma byc pod palcem zawsze. */
+    '<div class="akcje karta-akcje">' +
+      '<a class="dzwon' + (k.telefonZgoda === 'nie' ? ' dzwon-stop' : '') +
+        '" href="tel:' + esc(tel(k.telefon)) + '"' +
+        (k.telefonZgoda === 'nie' ? ' title="Klient prosił o kontakt mailem - nie dzwoń bez potrzeby"' : '') +
+        '>Zadzwoń</a>' +
+      '<a href="sms:' + esc(tel(k.telefon)) + '">SMS</a>' +
+      (k.email ? '<a href="mailto:' + esc(k.email) + '">Mail</a>' : '') +
+    '</div>' +
+    '<div class="lejek">' +
+      '<label for="karta-status">Status</label>' +
+      '<select id="karta-status" data-pole="status">' + opcje + '</select>' +
+      '<label for="karta-oddzwonic">Oddzwonić kiedy</label>' +
+      '<input id="karta-oddzwonic" type="date" data-pole="oddzwonic" value="' + esc(k.oddzwonic || '') + '">' +
+      '<label for="karta-notatka">Nowa notatka</label>' +
+      '<textarea id="karta-notatka" placeholder="Co ustaliliście?"></textarea>' +
+      '<p><button class="btn" type="button" data-zapisz="' + id + '">Zapisz zmiany</button></p>' +
+    '</div>' +
     '<p class="mini">Telefon: ' + esc(k.telefon || '—') + ' · ' + esc(k.email || '—') +
-    (k.tematNazwa ? ' · temat: ' + esc(k.tematNazwa) : '') +
     ' · źródło: ' + esc(zrodloOpis(k)) + '</p>' +
     '<p class="mini">Partner: ' + (k.partnerKod ? '<b>' + esc(k.partnerKod) + '</b>' : 'brak') +
     ' · <input data-pole="partner" data-oryginal="' + esc(k.partnerKod || '') + '" value="' + esc(k.partnerKod || '') +
     '" placeholder="kod partnera" style="max-width:150px"> (zmień i Zapisz; puste = odepnij)</p>' +
     '<h2>Wyceny</h2><ul class="log">' + wyceny + '</ul>' +
-    '<h2>Notatki</h2><ul class="log">' + notatki + '</ul>';
+    '<h2>Notatki</h2><ul class="log">' + notatki + '</ul>' +
+    '<p class="karta-kasuj"><button class="btn cichy niebezpieczny" type="button" data-kasuj="' + id + '">' +
+      'Skasuj kartę…</button> <span class="mini">razem z wycenami i notatkami, bez cofnięcia</span></p>';
 }
 
 /**
@@ -2746,7 +2856,7 @@ async function odpisz(wycenaId){
   info.textContent = odp.mail ? 'Wysłane — klient dostał maila.'
                               : 'Zapisane, ale mail nie wyszedł (brak adresu?).';
   // Odświeżamy kartę, żeby dymek pojawił się w wątku od razu.
-  await pokazSzczegoly(otwarta, true);
+  await pokazKarte(otwarta);
 }
 
 function zrodloOpis(k){
@@ -2757,8 +2867,9 @@ function zrodloOpis(k){
 }
 
 async function zapisz(id){
-  var boks = document.getElementById('sz-' + id);
-  var notatka = boks.querySelector('textarea').value.trim();
+  var boks = document.getElementById('karta');
+  var pNotatka = document.getElementById('karta-notatka');
+  var notatka = pNotatka ? pNotatka.value.trim() : '';
   var zmiana = {
     id: Number(id),
     status: boks.querySelector('[data-pole="status"]').value,
@@ -2768,22 +2879,19 @@ async function zapisz(id){
   var pk = boks.querySelector('[data-pole="partner"]');
   if(pk && pk.value.trim() !== pk.dataset.oryginal) zmiana.partnerKod = pk.value.trim().toLowerCase();
   await fetch('/panel/api/zmien', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(zmiana)});
+  komunikatKarty = notatka ? 'Zapisane — notatka dopisana.' : 'Zapisane.';
   otwarta = Number(id);
   await wczytaj();
-  var b = document.getElementById('sz-' + id); if(b) b.hidden = false;
 }
 
 document.addEventListener('click', function(e){
   var odp = e.target.closest('[data-odpisz]');
   if(odp){ odpisz(odp.dataset.odpisz); return; }
 
-  var rozwin = e.target.closest('[data-rozwin]');
-  if(rozwin){
-    var id = Number(rozwin.dataset.rozwin);
-    var boks = document.getElementById('sz-' + id);
-    if(boks.hidden){ otwarta = id; pokazSzczegoly(id); } else { boks.hidden = true; otwarta = null; }
-    return;
-  }
+  var doKarty = e.target.closest('[data-karta]');
+  if(doKarty){ otworzKarte(Number(doKarty.dataset.karta)); return; }
+
+  if(e.target.closest('#karta-wroc')){ pokaz(widokPoKarcie || 'zgloszenia'); return; }
   var zap = e.target.closest('[data-zapisz]');
   if(zap){ zapisz(zap.dataset.zapisz); return; }
 
@@ -2791,7 +2899,10 @@ document.addEventListener('click', function(e){
   if(kas){
     if(!confirm('Skasować kartę razem z wycenami i notatkami? Tego nie da się cofnąć.')) return;
     fetch('/panel/api/zmien', {method:'POST', headers:{'content-type':'application/json'},
-      body: JSON.stringify({id: Number(kas.dataset.kasuj), skasuj: true})}).then(function(){ otwarta = null; wczytaj(); });
+      body: JSON.stringify({id: Number(kas.dataset.kasuj), skasuj: true})}).then(function(){
+        pokaz('zgloszenia');
+        wczytaj();
+      });
     return;
   }
   if(e.target.id === 'reczny-pokaz'){ recznyOtwarty = !recznyOtwarty; formularzReczny(); return; }
