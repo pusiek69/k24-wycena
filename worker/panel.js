@@ -883,12 +883,29 @@ border-bottom-right-radius:3px}
 .nowa-wiad{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;
 background:var(--akcent);color:var(--naAkcencie);font-size:11px;font-weight:bold}
 
+/* MOTYW. Domyslnie idziemy za ustawieniem systemu, ale od 28.11.2026 panel
+ * ma wlasny przelacznik (projekt panelu, zlecenie Dawida). Dlatego kolory
+ * siedza w zmiennych i sa deklarowane TRZY razy:
+ *   1. :root                      - jasny, punkt wyjscia
+ *   2. @media prefers dark        - ciemny z systemu, ale TYLKO gdy Dawid
+ *                                   nie wybral recznie jasnego
+ *   3. :root[data-motyw=ciemny]   - ciemny wybrany recznie
+ * Bez „:not" w punkcie 2 reczne przelaczenie na jasny nie zadzialaloby na
+ * komputerze ustawionym systemowo na ciemny. Paleta bez zmian - dochodzi
+ * tylko --akcent-tlo (tlo aktywnej pozycji menu) i --cien.
+ */
 :root{--tlo:#f4f4f2;--karta:#fff;--tekst:#17150f;--szary:#6d6a60;--linia:#e2e0d8;
---akcent:#8a6a2f;--zielony:#2f6b3a;--czerwony:#9a3524;--pole:#fff;--naAkcencie:#fff;
+--akcent:#8a6a2f;--akcent-tlo:#f1ead9;--zielony:#2f6b3a;--czerwony:#9a3524;
+--pole:#fff;--naAkcencie:#fff;--cien:0 1px 3px rgba(40,34,20,.07);
 color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--tlo:#15140f;--karta:#1e1c17;--tekst:#f0eee6;
---szary:#a09b8e;--linia:#332f26;--akcent:#c9a24a;--zielony:#7fbf8c;--czerwony:#e08a76;
---pole:#26241d;--naAkcencie:#17150f;color-scheme:dark}}
+@media (prefers-color-scheme:dark){:root:not([data-motyw="jasny"]){--tlo:#15140f;
+--karta:#1e1c17;--tekst:#f0eee6;--szary:#a09b8e;--linia:#332f26;--akcent:#c9a24a;
+--akcent-tlo:#2b2619;--zielony:#7fbf8c;--czerwony:#e08a76;--pole:#26241d;
+--naAkcencie:#17150f;--cien:0 1px 3px rgba(0,0,0,.4);color-scheme:dark}}
+:root[data-motyw="ciemny"]{--tlo:#15140f;--karta:#1e1c17;--tekst:#f0eee6;
+--szary:#a09b8e;--linia:#332f26;--akcent:#c9a24a;--akcent-tlo:#2b2619;
+--zielony:#7fbf8c;--czerwony:#e08a76;--pole:#26241d;--naAkcencie:#17150f;
+--cien:0 1px 3px rgba(0,0,0,.4);color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--tlo);color:var(--tekst);
 font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:3rem}
@@ -908,7 +925,10 @@ font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.95em}
 .znacznik.pilne{background:var(--zloto,#c9a86a);color:#13110f;font-weight:700;
 letter-spacing:.05em;border-color:transparent}
 .plyta-wiersz{display:flex;gap:.7rem;align-items:flex-start}
-.znacznik.uwaga{background:rgba(194,64,44,.22);border-color:rgba(226,89,61,.5);color:#f0c9bd}
+/* Kolor JAWNIE ze zmiennych motywu: wpisany na sztywno jasny roz
+   (#f0c9bd) byl pomyslany pod tryb ciemny i w jasnym dawal jasny tekst
+   na jasnym tle - „uzupelnij: kategoria" bylo nie do odczytania. */
+.znacznik.uwaga{background:rgba(194,64,44,.14);border-color:var(--czerwony);color:var(--czerwony)}
 .znacznik.nie-dzwonic{background:#5a2418;border-color:#8d3a26;color:#ffd9cf;font-weight:700}
 .znacznik.prosi-telefon{background:#2f4a24;border-color:#4e7a3c;color:#d7edc9;font-weight:700}
 /* Karta z biura, nie z kalkulatora - stonowany granat, zeby nie konkurowal
@@ -1021,6 +1041,108 @@ form.logowanie{max-width:22rem;margin:16vh auto;padding:1.4rem;background:var(--
 border:1px solid var(--linia);border-radius:14px}
 form.logowanie h1{font-size:1.1rem;margin:0 0 1rem}
 .blad{color:var(--czerwony);font-size:.88rem;margin-bottom:.6rem}
+
+/* ═══════════════════ NAWIGACJA PANELU (28.11.2026) ═══════════════════
+ *
+ * Projekt przebudowy panelu, priorytet 1. Do tej pory dziewiec sekcji
+ * stalo jedna pod druga: 3666 px scrolla na komputerze, 4272 px na
+ * telefonie, a lista zgloszen - rzecz uzywana codziennie - na samym dole.
+ *
+ * Teraz: na szerokim ekranie menu boczne (252 px, i tak bylo puste -
+ * tresc zajmowala 820 px z 1280), na telefonie dolny pasek z czterema
+ * pozycjami. W tresci widoczny jest JEDEN widok; reszta sekcji jest
+ * ukryta regula „main>section{display:none}", a pokazuje ja klasa
+ * „aktywny". Sekcje, ich id i kod rysujacy zostaja NIETKNIETE - stad
+ * taki mechanizm, a nie przepisywanie szablonu.
+ *
+ * Blok stoi na koncu arkusza CELOWO: nadpisuje wczesniejsze reguly
+ * „main" i „header" bez podnoszenia specyficznosci selektorow.
+ */
+.sidebar{position:fixed;inset:0 auto 0 0;width:252px;z-index:20;background:var(--karta);
+border-right:1px solid var(--linia);display:flex;flex-direction:column;
+padding:1rem .85rem .85rem;overflow-y:auto}
+.marka{display:flex;align-items:center;gap:.6rem;padding:0 .5rem .85rem}
+.marka-logo{width:34px;height:34px;border-radius:8px;background:var(--akcent);
+color:var(--naAkcencie);display:flex;align-items:center;justify-content:center;
+font-weight:700;font-size:.85rem;letter-spacing:.02em;flex:0 0 auto}
+.marka b{font-size:.92rem;display:block;line-height:1.2}
+.marka .nowe{display:block;font-size:.76rem}
+.szukajka{position:relative;margin:0 .25rem .65rem}
+.szukajka input{padding-left:2.15rem}
+.szukajka svg{position:absolute;left:.7rem;top:50%;transform:translateY(-50%);
+color:var(--szary);pointer-events:none}
+.przycisk-dodaj{display:flex;align-items:center;justify-content:center;gap:.5rem;
+width:calc(100% - .5rem);margin:0 .25rem 1rem;background:var(--akcent);
+color:var(--naAkcencie);border:0;border-radius:10px;padding:.7rem;
+font-weight:600;cursor:pointer}
+.menu-grupa{font-size:.68rem;font-weight:600;letter-spacing:.09em;color:var(--szary);
+text-transform:uppercase;padding:.85rem .6rem .35rem}
+.menu a{display:flex;align-items:center;gap:.7rem;padding:.55rem .6rem;margin:1px 0;
+border-radius:9px;color:var(--tekst);text-decoration:none;font-size:.92rem}
+.menu a svg{color:var(--szary);flex:0 0 auto}
+.menu a:hover{background:var(--akcent-tlo)}
+.menu a.aktywny{background:var(--akcent-tlo);color:var(--akcent);font-weight:600}
+.menu a.aktywny svg{color:var(--akcent)}
+.licznik{margin-left:auto;font-size:.74rem;font-weight:600;color:var(--szary);
+background:var(--tlo);border-radius:20px;padding:.05rem .5rem;
+font-variant-numeric:tabular-nums}
+.menu a.aktywny .licznik{background:var(--karta);color:var(--akcent)}
+/* Czerwony licznik tylko przy „Dzis" - to jedyna liczba, ktora znaczy
+   „zrob to teraz". Reszta jest neutralna, zeby nie bylo tecza. */
+.licznik.wazny{background:rgba(154,53,36,.14);color:var(--czerwony)}
+.licznik:empty{display:none}
+.znacznik-wstrzymany{margin-left:auto;font-size:.64rem;font-weight:600;color:var(--szary);
+border:1px solid var(--linia);border-radius:20px;padding:.05rem .45rem;
+text-transform:uppercase;letter-spacing:.04em}
+.sidebar-stopka{margin-top:auto;border-top:1px solid var(--linia);padding-top:.5rem}
+.ikonka{background:none;border:0;color:var(--szary);padding:.35rem;border-radius:8px;
+display:flex;cursor:pointer}
+.ikonka:hover{background:var(--tlo)}
+
+/* Uklad tresci: na szerokim ekranie pasek boczny trzyma 252 px z lewej,
+   gorny pasek i dolny pasek sa wtedy niepotrzebne. */
+header{display:none}
+main{margin:0 0 0 252px;max-width:900px;padding:1.4rem 1.8rem 3.5rem}
+main>section{display:none;margin-bottom:1.4rem}
+main>section.aktywny{display:block}
+.dolny,.arkusz,.arkusz-tlo{display:none}
+
+/* Dolny pasek i arkusz „Wiecej" - telefon. Cztery pozycje, bo piata
+   przestaje byc trafialna palcem; nadmiar idzie do arkusza. */
+.dolny{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--karta);
+border-top:1px solid var(--linia);
+padding:.35rem .25rem calc(.35rem + env(safe-area-inset-bottom));
+justify-content:space-around;align-items:center}
+.dolny a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.7rem;
+color:var(--szary);text-decoration:none;padding:.25rem .6rem;border-radius:10px;
+min-width:62px;text-align:center}
+.dolny a.aktywny{color:var(--akcent);font-weight:600}
+.dolny a.dodaj-okr{margin-top:-22px}
+.dolny a.dodaj-okr .kolo{width:48px;height:48px;border-radius:50%;background:var(--akcent);
+color:var(--naAkcencie);display:flex;align-items:center;justify-content:center;
+box-shadow:0 3px 8px rgba(0,0,0,.2)}
+.arkusz-tlo{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:30}
+.arkusz{position:fixed;left:0;right:0;bottom:-100%;z-index:31;background:var(--karta);
+border-radius:16px 16px 0 0;padding:.6rem .9rem calc(1.1rem + env(safe-area-inset-bottom));
+transition:bottom .2s ease;max-height:75vh;overflow-y:auto}
+.arkusz.otwarty{bottom:0}
+.arkusz .uchwyt{width:38px;height:4px;border-radius:4px;background:var(--linia);
+margin:.25rem auto .75rem}
+.arkusz .menu a{padding:.7rem .6rem;font-size:.95rem}
+@media (prefers-reduced-motion:reduce){.arkusz{transition:none}}
+
+@media (max-width:899px){
+  .sidebar{display:none}
+  header{display:flex}
+  .dolny{display:flex}
+  .arkusz-tlo.otwarty{display:block}
+  .arkusz.otwarty{display:block}
+  main{margin:0;max-width:none;padding:.9rem .9rem 5.5rem}
+}
+
+/* „Dodaj klienta" jest teraz osobnym widokiem, wiec przycisk rozwijajacy
+   formularz w samej sekcji nie ma co robic - formularz otwiera sie sam. */
+#reczny-pokaz{display:none}
 `;
 
 const stronaLogowania = (blad = '') => `<!doctype html><html lang="pl"><head>
@@ -1045,10 +1167,41 @@ const stronaBledu = (tresc) => `<!doctype html><html lang="pl"><head>
    cały plik jest literałem szablonowym, więc obyłoby się bez ucieczek. */
 const HTML_PANELU = `<!doctype html><html lang="pl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>Baza klientów</title><style>${STYL}</style></head>
+<meta name="robots" content="noindex,nofollow"><title>Baza klientów</title><style>${STYL}</style>
+<script>/* Reczny wybor motywu czytamy przed pierwszym malowaniem - inaczej
+panel mrugnalby jasnym tlem przed przelaczeniem na ciemne. */
+try{var m=localStorage.getItem('k24h-motyw');if(m)document.documentElement.setAttribute('data-motyw',m);}catch(e){}</script>
+</head>
 <body>
-<header><h1>Baza klientów</h1><span id="nowe" class="mini"></span>
-<a class="mini" href="/panel/wyloguj">Wyloguj</a></header>
+<aside class="sidebar">
+  <div class="marka">
+    <div class="marka-logo">K24</div>
+    <div><b>Baza klientów</b><span class="mini nowe" id="nowe"></span></div>
+  </div>
+  <div class="szukajka"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+    <input id="nav-szukaj" type="search" aria-label="Szukaj klienta" placeholder="Szukaj: nazwisko, telefon, miasto">
+  </div>
+  <button class="przycisk-dodaj" type="button" data-idz="dodaj"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Dodaj klienta</button>
+  <nav class="menu">
+    <div class="menu-grupa">Codzienna praca</div>
+    <a href="#dzis" data-widok="dzis"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 9h18M9 15l2 2 4-4"/></svg> Dziś <span class="licznik wazny" id="nav-ile-dzis"></span></a>
+    <a href="#zgloszenia" data-widok="zgloszenia"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 4h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 11h6M9 15h6"/></svg> Zgłoszenia <span class="licznik" id="nav-ile-zgloszenia"></span></a>
+    <div class="menu-grupa">Narzędzia</div>
+    <a href="#wyprzedaz" data-widok="wyprzedaz"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2H3v9l10 10 9-9-10-10Z"/><circle cx="7.5" cy="7.5" r="1.3" fill="currentColor" stroke="none"/></svg> Wyprzedaż płyt <span class="licznik" id="nav-ile-wyprzedaz"></span></a>
+    <a href="#partnerzy" data-widok="partnerzy"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c.6-3.4 3.1-5.2 6.2-5.2s5.6 1.8 6.2 5.2"/><circle cx="17" cy="9" r="2.6"/><path d="M15.4 14.6c2.8.2 4.9 1.8 5.5 4.6"/></svg> Partnerzy <span class="licznik" id="nav-ile-partnerzy"></span></a>
+    <a href="#reakcje" data-widok="reakcje"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg> Reakcje na wyceny</a>
+    <div class="menu-grupa">Ustawienia</div>
+    <a href="#stawki" data-widok="stawki"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg> Stawki zakładu</a>
+    <a href="#zakupy" data-widok="zakupy"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 3h2l2.4 12.2a1.5 1.5 0 0 0 1.5 1.2h7.6a1.5 1.5 0 0 0 1.5-1.2L20 7H6"/></svg> Zakupy <span class="znacznik-wstrzymany">wstrzymane</span></a>
+  </nav>
+  <div class="sidebar-stopka"><nav class="menu">
+    <a href="#" id="motyw-przelacz"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/></svg> Tryb jasny / ciemny</a>
+    <a href="/panel/wyloguj"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg> Wyloguj</a>
+  </nav></div>
+</aside>
+<header><h1 id="tytul-widoku">Dziś</h1><span class="mini nowe"></span>
+<button class="ikonka" type="button" id="szukaj-mobile" aria-label="Szukaj klienta"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button>
+<button class="ikonka" type="button" id="motyw-mobile" aria-label="Tryb jasny / ciemny"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/></svg></button></header>
 <main>
   <section id="podsumowanie"></section>
   <section id="recznie">
@@ -1063,7 +1216,7 @@ const HTML_PANELU = `<!doctype html><html lang="pl"><head>
   <section id="wyprzedaz"></section>
   <section id="partnerzy"></section>
   <section id="zakupy"></section>
-  <section>
+  <section id="zgloszenia">
     <h2>Wszystkie zgłoszenia</h2>
     <div class="filtry">
       <select id="f-status"><option value="">Każdy status</option></select>
@@ -1088,6 +1241,26 @@ const HTML_PANELU = `<!doctype html><html lang="pl"><head>
     &nbsp;·&nbsp;<span class="mini">Karty bez ruchu przez ${RETENCJA_MIESIECY} mies. kasują się same.</span></p>
   </section>
 </main>
+<nav class="dolny">
+  <a href="#dzis" data-widok="dzis"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 9h18M9 15l2 2 4-4"/></svg> Dziś</a>
+  <a href="#zgloszenia" data-widok="zgloszenia"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 4h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 11h6M9 15h6"/></svg> Zgłoszenia</a>
+  <a href="#dodaj" class="dodaj-okr" data-widok="dodaj"><span class="kolo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span> Dodaj</a>
+  <a href="#" id="przycisk-wiecej"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg> Więcej</a>
+</nav>
+<div class="arkusz-tlo" id="arkusz-tlo"></div>
+<div class="arkusz" id="arkusz-wiecej" role="dialog" aria-label="Pozostałe widoki">
+  <div class="uchwyt"></div>
+  <nav class="menu">
+    <div class="menu-grupa">Narzędzia</div>
+    <a href="#wyprzedaz" data-widok="wyprzedaz"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2H3v9l10 10 9-9-10-10Z"/><circle cx="7.5" cy="7.5" r="1.3" fill="currentColor" stroke="none"/></svg> Wyprzedaż płyt</a>
+    <a href="#partnerzy" data-widok="partnerzy"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c.6-3.4 3.1-5.2 6.2-5.2s5.6 1.8 6.2 5.2"/><circle cx="17" cy="9" r="2.6"/><path d="M15.4 14.6c2.8.2 4.9 1.8 5.5 4.6"/></svg> Partnerzy</a>
+    <a href="#reakcje" data-widok="reakcje"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg> Reakcje na wyceny</a>
+    <div class="menu-grupa">Ustawienia</div>
+    <a href="#stawki" data-widok="stawki"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg> Stawki zakładu</a>
+    <a href="#zakupy" data-widok="zakupy"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 3h2l2.4 12.2a1.5 1.5 0 0 0 1.5 1.2h7.6a1.5 1.5 0 0 0 1.5-1.2L20 7H6"/></svg> Zakupy <span class="znacznik-wstrzymany">wstrzymane</span></a>
+    <a href="/panel/wyloguj"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg> Wyloguj</a>
+  </nav>
+</div>
 <script>
 var STATUSY = [], dane = null, otwarta = null;
 var TEMATY = ${JSON.stringify(TEMATY)};
@@ -1097,6 +1270,133 @@ function zl(n){ return (Math.round(Number(n)||0)).toLocaleString('pl-PL') + ' z�
 function dzien(iso){ if(!iso) return ''; var d = new Date(iso); return d.toLocaleDateString('pl-PL',{day:'2-digit',month:'2-digit',year:'2-digit'}); }
 function godzina(iso){ if(!iso) return ''; var d = new Date(iso); return d.toLocaleString('pl-PL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }
 function tel(t){ return String(t||'').replace(/[^0-9+]/g,''); }
+
+/* ═════ NAWIGACJA PANELU (28.11.2026) ═════
+ *
+ * Panel mial dziewiec sekcji jedna pod druga i zero nawigacji. Teraz
+ * jest menu (boczne na komputerze, dolny pasek na telefonie), a w tresci
+ * stoi JEDEN widok.
+ *
+ * Sekcje, ich id i funkcje rysujace zostaly NIETKNIETE. Widok to tylko
+ * lista id sekcji, ktore maja dostac klase „aktywny" - stad mapa ponizej
+ * zamiast nowych atrybutow w szablonie (tanie wdrozenie, a markup sekcji
+ * sprawdzaja testy).
+ *
+ * „Dzis" sklada sie z dwoch sekcji: lejka i listy do obdzwonienia.
+ */
+var WIDOKI = {
+  dzis:       {tytul:'Dziś',               sekcje:['podsumowanie','dzis']},
+  zgloszenia: {tytul:'Zgłoszenia',         sekcje:['zgloszenia']},
+  dodaj:      {tytul:'Dodaj klienta',      sekcje:['recznie']},
+  wyprzedaz:  {tytul:'Wyprzedaż płyt',     sekcje:['wyprzedaz']},
+  partnerzy:  {tytul:'Partnerzy',          sekcje:['partnerzy']},
+  reakcje:    {tytul:'Reakcje na wyceny',  sekcje:['reakcje']},
+  stawki:     {tytul:'Stawki zakładu',     sekcje:['stawki']},
+  zakupy:     {tytul:'Zakupy (Trello)',    sekcje:['zakupy']}
+};
+var widokAktywny = 'dzis';
+
+function pokaz(nazwa, bezPrzewijania){
+  if(!WIDOKI[nazwa]) nazwa = 'dzis';
+  widokAktywny = nazwa;
+  var sekcje = WIDOKI[nazwa].sekcje;
+  [].forEach.call(document.querySelectorAll('main > section'), function(s){
+    s.classList.toggle('aktywny', sekcje.indexOf(s.id) !== -1);
+  });
+  [].forEach.call(document.querySelectorAll('[data-widok]'), function(a){
+    a.classList.toggle('aktywny', a.getAttribute('data-widok') === nazwa);
+  });
+  var tyt = document.getElementById('tytul-widoku');
+  if(tyt) tyt.textContent = WIDOKI[nazwa].tytul;
+  /* „Dodaj klienta" to teraz widok, a nie sekcja z przyciskiem - formularz
+     ma stac otwarty od wejscia, inaczej ekran bylby pusty. */
+  if(nazwa === 'dodaj' && !recznyOtwarty){ recznyOtwarty = true; formularzReczny(); }
+  if(location.hash !== '#' + nazwa) history.replaceState(null, '', '#' + nazwa);
+  if(!bezPrzewijania) window.scrollTo(0, 0);
+}
+
+function licznikNav(id, ile){
+  var e = document.getElementById(id);
+  if(e) e.textContent = ile ? String(ile) : '';
+}
+
+function przelaczArkusz(otworz){
+  var a = document.getElementById('arkusz-wiecej');
+  var t = document.getElementById('arkusz-tlo');
+  if(a) a.classList.toggle('otwarty', otworz);
+  if(t) t.classList.toggle('otwarty', otworz);
+}
+
+/* MOTYW. Domyslnie decyduje system (prefers-color-scheme w arkuszu).
+   Reczny wybor trzymamy TYLKO w przegladarce - wyglad panelu nie ma po co
+   jechac do bazy, a zapis moze byc zablokowany (tryb prywatny), wiec
+   kazde siegniecie po localStorage jest w try. */
+function ustawMotyw(m){
+  if(m === 'ciemny' || m === 'jasny'){
+    document.documentElement.setAttribute('data-motyw', m);
+    try { localStorage.setItem('k24h-motyw', m); } catch(e){}
+  } else {
+    document.documentElement.removeAttribute('data-motyw');
+    try { localStorage.removeItem('k24h-motyw'); } catch(e){}
+  }
+}
+
+function przelaczMotyw(){
+  var teraz = document.documentElement.getAttribute('data-motyw');
+  if(!teraz){
+    teraz = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)
+      ? 'ciemny' : 'jasny';
+  }
+  ustawMotyw(teraz === 'ciemny' ? 'jasny' : 'ciemny');
+}
+
+function blisko(e, selektor){
+  return (e.target && e.target.closest) ? e.target.closest(selektor) : null;
+}
+
+function startNawigacji(){
+  document.addEventListener('click', function(e){
+    var przejscie = blisko(e, '[data-widok],[data-idz]');
+    if(przejscie){
+      e.preventDefault();
+      przelaczArkusz(false);
+      pokaz(przejscie.getAttribute('data-widok') || przejscie.getAttribute('data-idz'));
+      return;
+    }
+    if(blisko(e, '#motyw-przelacz,#motyw-mobile')){ e.preventDefault(); przelaczMotyw(); return; }
+    if(blisko(e, '#przycisk-wiecej')){ e.preventDefault(); przelaczArkusz(true); return; }
+    if(blisko(e, '#arkusz-tlo')){ przelaczArkusz(false); return; }
+    if(blisko(e, '#szukaj-mobile')){
+      pokaz('zgloszenia');
+      var p = document.getElementById('f-szukaj');
+      if(p) p.focus();
+      return;
+    }
+  });
+
+  /* Wejscie z zakladki albo „wstecz" w przegladarce. */
+  window.addEventListener('hashchange', function(){
+    var n = (location.hash || '').slice(1);
+    if(WIDOKI[n] && n !== widokAktywny) pokaz(n);
+  });
+
+  /* Szukajka w menu i szukajka nad lista zgloszen to JEDEN filtr: wartosc
+     trzyma #f-szukaj (z niego czyta filtry()), a pole w menu jest tylko
+     drugim wejsciem do tego samego. Pisanie w menu przerzuca na Zgloszenia,
+     bo tam widac wynik. */
+  var nav = document.getElementById('nav-szukaj');
+  var czasNav;
+  if(nav) nav.addEventListener('input', function(){
+    var pole = document.getElementById('f-szukaj');
+    if(pole) pole.value = nav.value;
+    if(widokAktywny !== 'zgloszenia') pokaz('zgloszenia', true);
+    clearTimeout(czasNav);
+    czasNav = setTimeout(wczytaj, 350);
+  });
+
+  var start = (location.hash || '').slice(1);
+  pokaz(WIDOKI[start] ? start : 'dzis');
+}
 
 /* Lista wyboru z zaznaczona wartoscia - uzywana przy kategorii i typie plyty. */
 function wybor(id, wartosc, pary){
@@ -1133,7 +1433,12 @@ async function wczytaj(){
 
 function rysuj(){
   var p = dane.podsumowanie;
-  document.getElementById('nowe').textContent = p.nowych ? ('+' + p.nowych + ' nowych') : '';
+  /* „+N nowych" stoi i w pasku bocznym, i w gornym pasku telefonu - stad
+     klasa, a nie samo id. */
+  var tekstNowych = p.nowych ? ('+' + p.nowych + ' nowych') : '';
+  [].forEach.call(document.querySelectorAll('.nowe'), function(el){ el.textContent = tekstNowych; });
+  licznikNav('nav-ile-dzis', dane.naDzis.length);
+  licznikNav('nav-ile-zgloszenia', dane.lista.length);
 
   var chipy = STATUSY.map(function(s){
     var w = p.statusy[s.id] || {ile:0};
@@ -1576,8 +1881,8 @@ async function rysujStawki(){
     });
   });
   document.getElementById('stawki').innerHTML =
-    '<h2>Stawki zak\u0142adu <button class="chip" type="button" id="stawki-pokaz">poka\u017c / ukryj</button></h2>' +
-    '<div class="lejek" id="stawki-tresc" hidden>' +
+    '<h2>Stawki zak\u0142adu</h2>' +
+    '<div class="lejek" id="stawki-tresc">' +
       '<p class="mini">Kwoty brutto przy 23% \u2014 kalkulator sam schodzi do stawki wariantu ' +
       '(8% z monta\u017cem). Zmiana dzia\u0142a od razu, tak\u017ce w wycenach klient\u00f3w.</p>' +
       '<div class="stawki-siatka">' + pola + '</div>' +
@@ -1605,6 +1910,7 @@ var PARTNERZY = [], PARTNER_KONFIG = null;
 async function rysujPartnerzy(){
   var d = await (await fetch('/panel/api/partnerzy', {method:'POST', headers:{'content-type':'application/json'}, body:'{}'})).json();
   PARTNERZY = d.partnerzy || []; PARTNER_KONFIG = d.konfig || {};
+  licznikNav('nav-ile-partnerzy', PARTNERZY.length);
 
   var wiersze = PARTNERZY.length ? PARTNERZY.map(function(pp){
     var link = 'https://kam24h.pl/p/' + pp.kod;
@@ -1624,8 +1930,8 @@ async function rysujPartnerzy(){
 
   var k = PARTNER_KONFIG;
   document.getElementById('partnerzy').innerHTML =
-    '<h2>Partnerzy <button class="chip" type="button" id="partnerzy-pokaz">pokaż / ukryj</button></h2>' +
-    '<div class="lejek" id="partnerzy-tresc" hidden>' +
+    '<h2>Partnerzy</h2>' +
+    '<div class="lejek" id="partnerzy-tresc">' +
       '<p class="mini">Link partnera: kam24h.pl/p/KOD. Klient z linku jest przypisany ' +
       'przez tyle dni, ile stoi w konfiguracji. Prowizja: pierwsze wygrane zlecenie partnera ' +
       'po stawce „pierwsze", kolejne po „kolejne", Premium zawsze po swojej.</p>' +
@@ -1656,10 +1962,6 @@ async function rysujPartnerzy(){
       '<div id="pr-wynik"></div>' +
     '</div>';
 
-  document.getElementById('partnerzy-pokaz').onclick = function(){
-    var t = document.getElementById('partnerzy-tresc');
-    t.hidden = !t.hidden;
-  };
   document.getElementById('pn-dodaj').onclick = dodajPartneraUI;
   document.getElementById('pk-zapisz').onclick = zapiszKonfigPartnerow;
   document.getElementById('pr-pokaz').onclick = pokazRozliczenie;
@@ -1784,25 +2086,22 @@ var WYPRZEDAZ = [], PLYTA_EDYTOWANA = null;
 async function rysujWyprzedaz(){
   var d = await (await fetch('/panel/api/wyprzedaz')).json();
   WYPRZEDAZ = d.plyty || [];
+  licznikNav('nav-ile-wyprzedaz', WYPRZEDAZ.length);
 
   var wiersze = WYPRZEDAZ.length
     ? WYPRZEDAZ.map(plytaWiersz).join('')
-    : '<p class="pusto">Brak plyt. Dodaj pierwsza - zobaczysz podglad, zanim trafi na strone.</p>';
+    : '<p class="pusto">Brak płyt. Dodaj pierwszą — zobaczysz podgląd, zanim trafi na stronę.</p>';
 
   document.getElementById('wyprzedaz').innerHTML =
-    '<h2>Wyprzedaz plyt <button class="chip" type="button" id="wyprzedaz-pokaz">pokaz / ukryj</button></h2>' +
-    '<div class="lejek" id="wyprzedaz-tresc" hidden>' +
-      '<p class="mini">Kategoria "NATURA WYPRZEDAZ" w kalkulatorze i strona /wyprzedaz-plyt. ' +
-      'Cena jest GOTOWA dla klienta (zl/m2 brutto) - nic do niej nie doliczamy.</p>' +
-      '<p><button class="btn" type="button" id="wyprzedaz-nowa">+ Dodaj plyte</button></p>' +
+    '<h2>Wyprzedaż płyt</h2>' +
+    '<div class="lejek" id="wyprzedaz-tresc">' +
+      '<p class="mini">Kategoria „NATURA WYPRZEDAŻ" w kalkulatorze i strona /wyprzedaz-plyt. ' +
+      'Cena jest GOTOWA dla klienta (zł/m² brutto) — nic do niej nie doliczamy.</p>' +
+      '<p><button class="btn" type="button" id="wyprzedaz-nowa">+ Dodaj płytę</button></p>' +
       '<div id="wyprzedaz-formularz"></div>' +
       '<div id="wyprzedaz-lista">' + wiersze + '</div>' +
     '</div>';
 
-  document.getElementById('wyprzedaz-pokaz').onclick = function(){
-    var t = document.getElementById('wyprzedaz-tresc');
-    t.hidden = !t.hidden;
-  };
   document.getElementById('wyprzedaz-nowa').onclick = function(){
     document.getElementById('wyprzedaz-tresc').hidden = false;
     PLYTA_EDYTOWANA = 'nowa';
@@ -1819,8 +2118,8 @@ function plytaWiersz(p){
   var stan = sprzedana
     ? '<span class="znacznik">sprzedana</span>'
     : p.opublikowana
-      ? '<span class="znacznik dobry">widoczna dla klientow</span>'
-      : '<span class="znacznik">szkic - klient jej nie widzi</span>';
+      ? '<span class="znacznik dobry">widoczna dla klientów</span>'
+      : '<span class="znacznik">szkic — klient jej nie widzi</span>';
 
   var bylo = p.cenaNormalnaM2 > 0
     ? '<s>' + p.cenaNormalnaM2 + '</s> ' : '';
@@ -1829,7 +2128,7 @@ function plytaWiersz(p){
      kilkudziesieciu plytach panel ladowalby sie tak samo dlugo jak strona. */
   var mini = (p.zdjecieMini || p.zdjecie)
     ? '<img class="plyta-mini" src="' + esc(p.zdjecieMini || p.zdjecie) + '" alt="" loading="lazy" onerror="zdjecieZapasowe(this)">'
-    : '<span class="plyta-mini pusta">bez zdjecia</span>';
+    : '<span class="plyta-mini pusta">bez zdjęcia</span>';
 
   /*
    * DO UZUPELNIENIA — kategoria i typ plyty (od 01.09.2026).
@@ -1841,9 +2140,9 @@ function plytaWiersz(p){
    */
   var braki = [];
   if (!p.kategoria) braki.push('kategoria');
-  if (!p.typ) braki.push('typ plyty');
+  if (!p.typ) braki.push('typ płyty');
   var doUzup = braki.length
-    ? ' <span class="znacznik uwaga">uzupelnij: ' + braki.join(' i ') + '</span>'
+    ? ' <span class="znacznik uwaga">uzupełnij: ' + braki.join(' i ') + '</span>'
     : '';
 
   return '<div class="wiersz plyta-wiersz" data-id="' + p.id + '">' +
@@ -1852,18 +2151,18 @@ function plytaWiersz(p){
       '<b>' + esc(p.nazwa) + '</b> ' + stan + doUzup +
       (p.kodPlyty ? ' <span class="kod-plyty">' + esc(p.kodPlyty) + '</span>' : '') +
       '<div class="mini">' + p.plytaDlCm + ' x ' + p.plytaGlCm + ' cm, ' + p.gruboscMm + ' mm' +
-        ' &middot; ' + bylo + '<b>' + p.cenaM2 + ' zl/m2</b>' +
-        ' &middot; zostalo ' + p.plytZostalo + ' z ' + p.plytRazem +
+        ' &middot; ' + bylo + '<b>' + p.cenaM2 + ' zł/m²</b>' +
+        ' &middot; zostało ' + p.plytZostalo + ' z ' + p.plytRazem +
         (p.opis ? ' &middot; ' + esc(p.opis) : '') +
       '</div>' +
       '<div class="plyta-akcje">' +
         '<button class="btn cichy" type="button" data-akcja="edytuj">Edytuj</button> ' +
-        '<a class="btn cichy" href="' + esc(p.linkPodgladu) + '" target="_blank" rel="noopener">Podglad ↗</a> ' +
+        '<a class="btn cichy" href="' + esc(p.linkPodgladu) + '" target="_blank" rel="noopener">Podgląd ↗</a> ' +
         '<button class="btn' + (p.opublikowana ? ' cichy' : '') + '" type="button" data-akcja="publikuj">' +
-          (p.opublikowana ? 'Cofnij publikacje' : 'Opublikuj') + '</button> ' +
+          (p.opublikowana ? 'Cofnij publikację' : 'Opublikuj') + '</button> ' +
         '<button class="btn cichy" type="button" data-akcja="dostepnosc">' +
-          (sprzedana ? 'Wrocila na plac' : 'Sprzedana') + '</button> ' +
-        '<button class="btn cichy" type="button" data-akcja="usun">Usun</button>' +
+          (sprzedana ? 'Wróciła na plac' : 'Sprzedana') + '</button> ' +
+        '<button class="btn cichy" type="button" data-akcja="usun">Usuń</button>' +
       '</div>' +
     '</div>' +
   '</div>';
@@ -1875,53 +2174,53 @@ function rysujPlyteFormularz(id){
 
   document.getElementById('wyprzedaz-formularz').innerHTML =
     '<div class="lejek plyta-form">' +
-      '<h3>' + (p ? 'Edytujesz: ' + esc(p.nazwa) : 'Nowa plyta') + '</h3>' +
-      '<label>Nazwa (widzi ja klient)<input id="pl-nazwa" value="' + esc(String(w('nazwa'))) + '" placeholder="np. Granit Star Galaxy"></label>' +
-      '<label>Dopisek pod nazwa<input id="pl-opis" value="' + esc(String(w('opis'))) + '" placeholder="np. polerowany, ostatnia sztuka"></label>' +
-      '<label>Numer plyty z magazynu<input id="pl-kod" value="' + esc(String(w('kodPlyty'))) + '" placeholder="dla Ciebie - trafia na karte wyceny"></label>' +
-      '<label>Rodzaj materialu' +
+      '<h3>' + (p ? 'Edytujesz: ' + esc(p.nazwa) : 'Nowa płyta') + '</h3>' +
+      '<label>Nazwa (widzi ją klient)<input id="pl-nazwa" value="' + esc(String(w('nazwa'))) + '" placeholder="np. Granit Star Galaxy"></label>' +
+      '<label>Dopisek pod nazwą<input id="pl-opis" value="' + esc(String(w('opis'))) + '" placeholder="np. polerowany, ostatnia sztuka"></label>' +
+      '<label>Numer płyty z magazynu<input id="pl-kod" value="' + esc(String(w('kodPlyty'))) + '" placeholder="dla Ciebie — trafia na kartę wyceny"></label>' +
+      '<label>Rodzaj materiału' +
         '<select id="pl-firma">' +
           '<option value=""' + (w('firmaSlug') ? '' : ' selected') + '>Konglomerat / spiek</option>' +
-          '<option value="interstone"' + (w('firmaSlug') === 'interstone' ? ' selected' : '') + '>Kamien naturalny (granit, marmur, kwarcyt)</option>' +
+          '<option value="interstone"' + (w('firmaSlug') === 'interstone' ? ' selected' : '') + '>Kamień naturalny (granit, marmur, kwarcyt)</option>' +
         '</select>' +
       '</label>' +
       '<div class="dwie">' +
-        '<label>Dlugosc plyty (cm)<input id="pl-dl" type="number" step="1" value="' + esc(String(w('plytaDlCm', 320))) + '"></label>' +
-        '<label>Glebokosc plyty (cm)<input id="pl-gl" type="number" step="1" value="' + esc(String(w('plytaGlCm', 160))) + '"></label>' +
+        '<label>Długość płyty (cm)<input id="pl-dl" type="number" step="1" value="' + esc(String(w('plytaDlCm', 320))) + '"></label>' +
+        '<label>Głębokość płyty (cm)<input id="pl-gl" type="number" step="1" value="' + esc(String(w('plytaGlCm', 160))) + '"></label>' +
       '</div>' +
       '<div class="dwie">' +
-        '<label>Grubosc (mm)<input id="pl-grubosc" type="number" step="1" value="' + esc(String(w('gruboscMm', 20))) + '"></label>' +
+        '<label>Grubość (mm)<input id="pl-grubosc" type="number" step="1" value="' + esc(String(w('gruboscMm', 20))) + '"></label>' +
         '<label>Ile sztuk masz<input id="pl-razem" type="number" step="1" min="1" value="' + esc(String(w('plytRazem', 1))) + '"></label>' +
       '</div>' +
       '<div class="dwie">' +
-        '<label>Cena dla klienta (zl/m2 brutto)<input id="pl-cena" type="number" step="1" value="' + esc(String(w('cenaM2'))) + '"></label>' +
-        '<label>Cena "bylo" (opcjonalnie)<input id="pl-cena-bylo" type="number" step="1" value="' + esc(String(w('cenaNormalnaM2', 0))) + '"></label>' +
+        '<label>Cena dla klienta (zł/m² brutto)<input id="pl-cena" type="number" step="1" value="' + esc(String(w('cenaM2'))) + '"></label>' +
+        '<label>Cena „było" (opcjonalnie)<input id="pl-cena-bylo" type="number" step="1" value="' + esc(String(w('cenaNormalnaM2', 0))) + '"></label>' +
       '</div>' +
-      (p ? '<label>Zostalo sztuk<input id="pl-zostalo" type="number" step="1" min="0" value="' + esc(String(w('plytZostalo', 1))) + '"></label>' : '') +
+      (p ? '<label>Zostało sztuk<input id="pl-zostalo" type="number" step="1" min="0" value="' + esc(String(w('plytZostalo', 1))) + '"></label>' : '') +
       /*
        * KATEGORIA i TYP (zlecenie Dawida, 01.09.2026) — po nich klient
        * filtruje ofere. Puste jest dozwolone: plyty wystawione wczesniej
        * dzialaja dalej, a lista w panelu prosi o uzupelnienie.
        */
-      '<label>Kategoria materialu' + wybor('pl-kategoria', String(w('kategoria')), [
-        ['', '— do uzupelnienia —'],
+      '<label>Kategoria materiału' + wybor('pl-kategoria', String(w('kategoria')), [
+        ['', '— do uzupełnienia —'],
         ['spiek', 'Spiek'],
-        ['naturalny', 'Kamien naturalny'],
+        ['naturalny', 'Kamień naturalny'],
         ['konglomerat', 'Konglomerat']
       ]) + '</label>' +
-      '<label>Typ plyty' + wybor('pl-typ', String(w('typ')), [
-        ['', '— do uzupelnienia —'],
-        ['pelna', 'Pelna plyta'],
-        ['poprodukcyjna', 'Pozostalosc z produkcji (formatka)']
+      '<label>Typ płyty' + wybor('pl-typ', String(w('typ')), [
+        ['', '— do uzupełnienia —'],
+        ['pelna', 'Pełna płyta'],
+        ['poprodukcyjna', 'Pozostałość z produkcji (formatka)']
       ]) + '</label>' +
-      '<p class="mini">Przy pozostalosci z produkcji wpisz RZECZYWISTY wymiar formatki ' +
-      'wyzej - rozliczenie i tak idzie za sztuke.</p>' +
-      '<label>Zdjecie - adres w internecie<input id="pl-zdjecie-url" value="' + esc(String(w('zdjecieUrl'))) + '" placeholder="https://..."></label>' +
-      '<label>...albo wgraj plik z dysku<input id="pl-zdjecie-plik" type="file" accept="image/*"></label>' +
+      '<p class="mini">Przy pozostałości z produkcji wpisz RZECZYWISTY wymiar formatki ' +
+      'wyżej — rozliczenie i tak idzie za sztukę.</p>' +
+      '<label>Zdjęcie — adres w internecie<input id="pl-zdjecie-url" value="' + esc(String(w('zdjecieUrl'))) + '" placeholder="https://..."></label>' +
+      '<label>…albo wgraj plik z dysku<input id="pl-zdjecie-plik" type="file" accept="image/*"></label>' +
       '<p class="mini" id="pl-zdjecie-info">' +
         (p && p.zdjecie
           ? 'Teraz: <img class="plyta-mini" src="' + esc(p.zdjecie) + '" alt="" onerror="zdjecieZapasowe(this)">'
-          : 'Bez zdjecia karta pokaze sama nazwe.') +
+          : 'Bez zdjęcia karta pokaże samą nazwę.') +
       '</p>' +
       '<p><button class="btn" type="button" id="pl-zapisz">Zapisz</button> ' +
       '<button class="btn cichy" type="button" id="pl-anuluj">Anuluj</button></p>' +
@@ -2049,7 +2348,7 @@ function wczytajZdjecie(e){
   if (!plik) return;
 
   var powiedz = function(tekst){ info.textContent = tekst; };
-  powiedz('Przetwarzam zdjecie...');
+  powiedz('Przetwarzam zdjęcie…');
 
   /* Gotowy obraz -> kompresja -> podglad. Wspolne zakonczenie obu drog. */
   var zrob = function(obraz, zwolnij){
@@ -2239,7 +2538,7 @@ async function plytaDostepnosc(id){
 }
 
 async function plytaUsun(id){
-  if (!confirm('Skasowac te plyte? Tego nie da sie cofnac.')) return;
+  if (!confirm('Skasować tę płytę? Tego nie da się cofnąć.')) return;
   await fetch('/panel/api/wyprzedaz/usun', {method:'POST', headers:{'content-type':'application/json'},
     body: JSON.stringify({id: id})});
   await rysujWyprzedaz();
@@ -2252,9 +2551,9 @@ async function plytaUsun(id){
    a testy pilnuja, zeby oba zestawy id byly identyczne. */
 var TERMINY_KROTKO = {
   pilne: 'do 2 tygodni',
-  miesiac: 'w miesiac',
-  kwartal: '1-3 mies.',
-  pol_roku: '3-6 mies.',
+  miesiac: 'w miesiąc',
+  kwartal: '1–3 mies.',
+  pol_roku: '3–6 mies.',
   pozniej: 'dopiero planuje'
 };
 function krotkiTermin(id){ return TERMINY_KROTKO[id] || ''; }
@@ -2496,12 +2795,9 @@ document.addEventListener('click', function(e){
     return;
   }
   if(e.target.id === 'reczny-pokaz'){ recznyOtwarty = !recznyOtwarty; formularzReczny(); return; }
-  if(e.target.id === 'rk-anuluj'){ recznyOtwarty = false; formularzReczny(); return; }
+  if(e.target.id === 'rk-anuluj'){ recznyOtwarty = false; formularzReczny(); pokaz('dzis'); return; }
   if(e.target.id === 'rk-zapisz'){ zapiszRecznego(); return; }
   if(e.target.id === 'dy-start'){ przelaczMikrofon(); return; }
-  if(e.target.id === 'stawki-pokaz'){
-    var t = document.getElementById('stawki-tresc'); t.hidden = !t.hidden; return;
-  }
   if(e.target.id === 'stawki-zapisz'){
     var stawki = {};
     [].forEach.call(document.querySelectorAll('[data-stawka]'), function(i){ stawki[i.dataset.stawka] = i.value; });
@@ -2541,6 +2837,9 @@ document.addEventListener('click', function(e){
   if(chip){
     var sel = document.getElementById('f-status');
     sel.value = sel.value === chip.dataset.status ? '' : chip.dataset.status;
+    /* Lejek stoi na „Dzis", a przefiltrowana lista na „Zgloszeniach" -
+       bez tego skoku klikniecie w kafelek nie daje widocznego skutku. */
+    pokaz('zgloszenia');
     wczytaj();
   }
 });
@@ -2561,11 +2860,15 @@ document.getElementById('reczny-formularz').addEventListener('keydown', function
 });
 var czasomierz;
 document.getElementById('f-szukaj').addEventListener('input', function(){
+  var nav = document.getElementById('nav-szukaj');
+  if(nav) nav.value = this.value;
   clearTimeout(czasomierz); czasomierz = setTimeout(wczytaj, 350);
 });
 document.getElementById('f-nieotwarte').addEventListener('change', function(){ rysuj(); });
 document.getElementById('f-czysc').addEventListener('click', function(){
   ['f-status','f-termin','f-kwota','f-od','f-do','f-szukaj'].forEach(function(id){ document.getElementById(id).value = ''; });
+  var nav = document.getElementById('nav-szukaj');
+  if(nav) nav.value = '';
   wczytaj();
 });
 
@@ -2678,7 +2981,7 @@ async function zakupyPost(sciezka, dane){
   var odp = await fetch('/panel/api/zakupy/' + sciezka, {
     method: 'POST', headers: {'content-type':'application/json'}, body: JSON.stringify(dane || {})
   });
-  return await odp.json().catch(function(){ return {error:'Blad odpowiedzi.'}; });
+  return await odp.json().catch(function(){ return {error:'Błąd odpowiedzi.'}; });
 }
 
 /* Tekst listy budujemy w przegladarce z tych samych danych, ktore widac
@@ -2782,7 +3085,7 @@ document.addEventListener('click', async function(e){
     try {
       await navigator.clipboard.writeText(zakupyTekst(g));
       kopiuj.textContent = 'Skopiowane';
-      setTimeout(function(){ kopiuj.textContent = 'Kopiuj liste do maila'; }, 2000);
+      setTimeout(function(){ kopiuj.textContent = 'Kopiuj listę do maila'; }, 2000);
     } catch(err){
       // Schowek bywa zablokowany (brak HTTPS, odmowa) — wtedy pokazujemy
       // tekst do recznego zaznaczenia, zamiast udawac, ze sie udalo.
@@ -2811,6 +3114,7 @@ document.addEventListener('change', function(e){
   }
 });
 
+startNawigacji();
 wczytajZakupy();
 wczytaj();
 </script></body></html>`;

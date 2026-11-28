@@ -390,9 +390,20 @@ test('SKRYPT PANELU parsuje się — po tym już raz padł cały panel', () => {
   const literal = panel.slice(od, doo).replace(/\$\{[^}]*\}/g, '0');
   const html = new Function('return `' + literal + '`')();
 
-  const skrypt = html.slice(html.indexOf('<script>') + '<script>'.length, html.indexOf('</script>'));
-  assert.doesNotThrow(() => new Function(skrypt), 'skrypt panelu się nie parsuje');
-  assert.ok(skrypt.includes('wczytajZakupy'), 'zakupy nie weszły do skryptu panelu');
+  /*
+   * Panel ma więcej niż jeden <script>: od 28.11.2026 w <head> stoi
+   * krótki odczyt wybranego motywu (żeby panel nie mrugnął jasnym tłem
+   * przed przełączeniem na ciemne), a aplikacja siedzi na końcu <body>.
+   * Parsujemy KAŻDY — składnia ma się trzymać w obu — a asercje o treści
+   * kierujemy do tego, który jest aplikacją.
+   */
+  const skrypty = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  assert.ok(skrypty.length >= 1, 'panel bez skryptu');
+  for (const s of skrypty) {
+    assert.doesNotThrow(() => new Function(s), 'skrypt panelu się nie parsuje');
+  }
+  const skrypt = skrypty.find((s) => s.includes('wczytajZakupy'));
+  assert.ok(skrypt, 'zakupy nie weszły do skryptu panelu');
   // Znak nowej linii w liście do maila ma dojechać jako sekwencja, nie jako
   // prawdziwy przełam — inaczej rozwaliłby literal napisu.
   assert.ok(skrypt.includes("join('\\n')"), 'ukośnik w liście do maila zgubił podwojenie');
