@@ -20,6 +20,7 @@ import { RODZAJE_KAMIENIA, linkRodzaju } from './magazyn-linki.js';
 import { MAKS_ETYKIETA, PODPOWIEDZI_ETYKIET, czystaEtykieta } from './etykiety-odcinkow.js';
 import { podlaczPodglad, elementyWzoru } from './podglad-wzoru.js';
 import { grupujPoKolorze } from './kolory-dekorow.js';
+import { sztuki, MAKS_SZTUK } from '../engine/pakowanie.js';
 
 /**
  * POMOCNICY — kreator wtopiony w rozmowę.
@@ -477,9 +478,28 @@ export function pomocnikDekor(slug, wyslij) {
   );
 }
 
-/** 4. Wymiary — tyle odcinków, ile trzeba; głębokość podpowiedziana. */
+/**
+ * Jak element brzmi w rozmowie i w mailu: „Wyspa 60\u00d7250 cm \u2014 2 szt.".
+ * Ilo\u015b\u0107 dopisujemy dopiero od dw\u00f3ch sztuk \u2014 przy jednej zdanie wygl\u0105da
+ * dok\u0142adnie tak, jak przed 7.12.2026.
+ */
+const zdanieOdcinka = (o) => {
+  const ile = sztuki(o?.szt);
+  return `${o.etykieta ? `${o.etykieta} ` : ''}${o.gl}\u00d7${o.dl} cm${ile > 1 ? ` \u2014 ${ile} szt.` : ''}`;
+};
+
+/*
+ * Kropka na końcu dopiero wtedy, gdy zdania nie zamknęło już „szt." —
+ * inaczej ostatni element wychodził jako „2 szt..".
+ */
+const zdanieWymiarow = (lista) => {
+  const tresc = lista.map(zdanieOdcinka).join(', ');
+  return `Wymiary blatu: ${tresc}${tresc.endsWith('.') ? '' : '.'}`;
+};
+
+/** 4. Wymiary — tyle element\u00f3w, ile trzeba; g\u0142\u0119boko\u015b\u0107 podpowiedziana. */
 export function pomocnikWymiary(wyslij) {
-  const odcinki = [{ gl: 60, dl: '', etykieta: '' }];
+  const odcinki = [{ gl: 60, dl: '', etykieta: '', szt: 1 }];
   const lista = h('div', { class: 'pom-odcinki' });
 
   /*
@@ -492,15 +512,11 @@ export function pomocnikWymiary(wyslij) {
   let pytanie = null;
   if (pamiec) {
     const uzyj = () =>
-      wyslij(
-        'wymiary',
-        'Wymiary blatu: ' +
-          pamiec.odcinki.map((o) => `${o.etykieta ? `${o.etykieta} ` : ''}${o.gl}×${o.dl} cm`).join(', ') +
-          '.'
-      );
+      wyslij('wymiary', zdanieWymiarow(pamiec.odcinki));
     const edytuj = () => {
       odcinki.length = 0;
-      for (const o of pamiec.odcinki) odcinki.push({ gl: o.gl, dl: o.dl, etykieta: o.etykieta || '' });
+      for (const o of pamiec.odcinki)
+        odcinki.push({ gl: o.gl, dl: o.dl, etykieta: o.etykieta || '', szt: sztuki(o.szt) });
       pytanie?.remove();
       pytanie = null;
       rysuj();
@@ -529,18 +545,48 @@ export function pomocnikWymiary(wyslij) {
    * przy każdym polu. Logika bez zmian: te same pola, ten sam stan,
    * ta sama wiadomość na końcu.
    */
-  const pole = (etykieta, przyklad, wartosc, ustaw, autofokus) =>
+  /*
+   * §2.4/§2.5: jednostka siedzi WEWNATRZ ramki pola (dotad wisiala luzem
+   * obok i na waskim ekranie odjezdzala od liczby), etykieta jest drobna
+   * i rozstrzelona, a wartosc duza - zeby na pierwszy rzut oka bylo widac,
+   * co jest podpisem, a co liczba do wpisania.
+   */
+  const pole = (etykieta, przyklad, wartosc, ustaw, autofokus, podpowiedz) =>
     h(
       'label',
       { class: 'pom-wymiar' },
       h('span', { class: 'pom-wymiar-etykieta' }, etykieta),
       h(
         'span',
-        { class: 'pom-pole-zcm' },
+        { class: 'pom-pole-ramka' },
         polePom(etykieta, wartosc, ustaw, autofokus, przyklad),
         h('span', { class: 'pom-cm', 'aria-hidden': 'true' }, 'cm')
-      )
+      ),
+      podpowiedz ? h('span', { class: 'pom-hint' }, podpowiedz) : null
     );
+
+  /*
+   * §1: stepper ilosci. Bez pola tekstowego - dwa przyciski i licznik,
+   * zakres 1-9 (MAKS_SZTUK z silnika). Zmiana ilosci NIE dotyka wpisanych
+   * wymiarow, a przy krancach przycisk po prostu nic nie robi.
+   */
+  const stepper = (o) => {
+    const licznik = h('b', { class: 'pom-szt-licznik' }, String(sztuki(o.szt)));
+    const zmien = (krok) => () => {
+      const nowa = sztuki(o.szt) + krok;
+      if (nowa < 1 || nowa > MAKS_SZTUK) return;
+      o.szt = nowa;
+      licznik.textContent = String(nowa);
+    };
+    return h(
+      'div',
+      { class: 'pom-szt' },
+      h('button', { type: 'button', 'aria-label': 'Mniej sztuk', onclick: zmien(-1) }, '\u2212'),
+      licznik,
+      h('button', { type: 'button', 'aria-label': 'Wi\u0119cej sztuk', onclick: zmien(1) }, '+'),
+      h('span', { class: 'pom-szt-et', 'aria-hidden': 'true' }, 'szt.')
+    );
+  };
 
   const rysuj = () => {
     lista.replaceChildren(
@@ -551,29 +597,33 @@ export function pomocnikWymiary(wyslij) {
           h(
             'div',
             { class: 'pom-odcinek-glowa' },
-            h('span', { class: 'pom-odcinek-tytul' }, `Odcinek ${i + 1}`),
+            h('span', { class: 'pom-odcinek-tytul' }, `Element ${i + 1}`),
+            stepper(o),
             odcinki.length > 1
               ? h(
                   'button',
                   {
-                    class: 'icon-btn',
+                    class: 'icon-btn pom-usun',
                     type: 'button',
-                    'aria-label': `Usuń odcinek ${i + 1}`,
+                    'aria-label': `Usu\u0144 element ${i + 1}`,
                     onclick: () => {
                       odcinki.splice(i, 1);
                       rysuj();
                     },
                   },
-                  '×'
+                  '\u00d7'
                 )
               : null
           ),
           h(
             'div',
             { class: 'pom-wymiary' },
-            pole('Głębokość', '60', o.gl, (v) => (o.gl = v)),
-            h('span', { class: 'pom-x', 'aria-hidden': 'true' }, '×'),
-            pole('Długość', 'np. 300', o.dl, (v) => (o.dl = v), true)
+            /* §2.3, zyczenie Dawida z 7.12: parapet dokleja sie do glebokosci,
+               a nikt o tym nie pamieta przy pomiarze. */
+            pole('G\u0142\u0119boko\u015b\u0107', '60', o.gl, (v) => (o.gl = v), false,
+              'Blat przechodzi w parapet? Dolicz do g\u0142\u0119boko\u015bci ok. 20 cm.'),
+            h('span', { class: 'pom-x', 'aria-hidden': 'true' }, '\u00d7'),
+            pole('D\u0142ugo\u015b\u0107', 'np. 300', o.dl, (v) => (o.dl = v), true)
           ),
           poleNazwy(o, i)
         )
@@ -584,11 +634,11 @@ export function pomocnikWymiary(wyslij) {
           class: 'pom-dodaj',
           type: 'button',
           onclick: () => {
-            odcinki.push({ gl: odcinki[odcinki.length - 1]?.gl || 60, dl: '', etykieta: '' });
+            odcinki.push({ gl: odcinki[odcinki.length - 1]?.gl || 60, dl: '', etykieta: '', szt: 1 });
             rysuj();
           },
         },
-        '+ kolejny odcinek (blat w L lub U)'
+        '+ Dodaj kolejny element \u2014 np. drugi blat przy kuchni w L, wyspa'
       )
     );
   };
@@ -596,7 +646,12 @@ export function pomocnikWymiary(wyslij) {
 
   const gotowe = () => {
     const wazne = odcinki
-      .map((o) => ({ gl: Number(o.gl) || 60, dl: Number(o.dl) || 0, etykieta: czystaEtykieta(o.etykieta) }))
+      .map((o) => ({
+        gl: Number(o.gl) || 60,
+        dl: Number(o.dl) || 0,
+        etykieta: czystaEtykieta(o.etykieta),
+        szt: sztuki(o.szt),
+      }))
       .filter((o) => o.dl > 0);
     if (!wazne.length) return;
     /*
@@ -604,20 +659,22 @@ export function pomocnikWymiary(wyslij) {
      * bo to on buduje parametry wyceny. Gdy klient niczego nie nazwał,
      * zdanie wygląda dokładnie jak dotąd.
      */
-    wyslij(
-      'wymiary',
-      'Wymiary blatu: ' +
-        wazne.map((o) => `${o.etykieta ? `${o.etykieta} ` : ''}${o.gl}×${o.dl} cm`).join(', ') +
-        '.'
-    );
+    wyslij('wymiary', zdanieWymiarow(wazne));
   };
 
   return ramka(
     { tytul: 'Podaj wymiary blatu', krok: 'wymiary' },
     pytanie,
-    h('p', { class: 'pom-podpowiedz' }, 'Głębokość zwykle 60 cm — wystarczy wpisać długość.'),
+    h(
+      'p',
+      { class: 'pom-podpowiedz' },
+      'G\u0142\u0119boko\u015b\u0107 zwykle 60 cm \u2014 wystarczy wpisa\u0107 d\u0142ugo\u015b\u0107. '
+        + 'Przy kuchni w L lub U podaj ka\u017cd\u0105 \u015bcian\u0119 jako osobny element.'
+    ),
     lista,
-    h('button', { class: 'btn', type: 'button', onclick: gotowe }, 'Gotowe →'),
+    /* §2.8: na telefonie „Gotowe" idzie na pelna szerokosc, a link zmiany
+       materialu LADUJE POD NIM - dotad potrafily sie scisnac w jednej linii. */
+    h('button', { class: 'btn pom-gotowe', type: 'button', onclick: gotowe }, 'Gotowe \u2192'),
     /*
      * Zmiana materiału bez restartu (26.10.2026): kasuje tylko kolekcję
      * i wzór — wpisane tu wymiary zostają w stanie rozmowy, więc po nowym
@@ -1125,6 +1182,16 @@ function ramka(tytulLubOpis, ...tresc) {
  * opcjonalne i wąskie — stoi w tym samym wierszu co wymiary, bo pomocnik
  * ma zostać jednoekranowy. Chipy wpisują gotowy tekst jednym kliknięciem.
  */
+/*
+ * §2.2: „fartuch" i „parapet" to zargon warsztatu, nie klienta - po wybraniu
+ * takiego podpisu tlumaczymy jednym zdaniem, co to w ogole jest. Reszta
+ * chipow („Blat 1", „Wyspa") nie potrzebuje tlumaczenia.
+ */
+const WYJASNIENIA_ETYKIET = {
+  Fartuch: 'fartuch = p\u0142yta z kamienia na \u015bcian\u0119 nad blatem',
+  Parapet: 'parapet = kamienna p\u00f3\u0142ka w oknie, cz\u0119sto przed\u0142u\u017cenie blatu',
+};
+
 function poleNazwy(o, i) {
   const wpis = h('input', {
     type: 'text',
@@ -1132,9 +1199,19 @@ function poleNazwy(o, i) {
     maxlength: String(MAKS_ETYKIETA),
     value: o.etykieta || '',
     placeholder: 'np. Wyspa, fartuch…',
-    'aria-label': `Nazwa odcinka ${i + 1} (opcjonalnie)`,
-    oninput: (e) => (o.etykieta = e.target.value),
+    'aria-label': `Nazwa elementu ${i + 1} (opcjonalnie)`,
+    oninput: (e) => {
+      o.etykieta = e.target.value;
+      pokazWyjasnienie(e.target.value);
+    },
   });
+  const wyjasnienie = h('p', { class: 'pom-hint pom-wyjasnienie', hidden: true });
+  const pokazWyjasnienie = (nazwa) => {
+    const tekst = WYJASNIENIA_ETYKIET[String(nazwa || '').trim()];
+    wyjasnienie.textContent = tekst || '';
+    wyjasnienie.hidden = !tekst;
+  };
+  pokazWyjasnienie(o.etykieta);
   return h(
     'div',
     { class: 'pom-nazwa-blok' },
@@ -1151,12 +1228,14 @@ function poleNazwy(o, i) {
             onclick: () => {
               o.etykieta = t;
               wpis.value = t;
+              pokazWyjasnienie(t);
             },
           },
           t
         )
       )
-    )
+    ),
+    wyjasnienie
   );
 }
 
@@ -1165,6 +1244,9 @@ function polePom(etykieta, wartosc, ustaw, autofokus, przyklad) {
     class: 'pom-pole',
     type: 'number',
     inputmode: 'numeric',
+    // §2.4: „dalej" na klawiaturze telefonu skacze do kolejnego pola,
+    // zamiast chowac klawiature po pierwszej liczbie.
+    enterkeyhint: 'next',
     min: '1',
     step: '1',
     value: wartosc,

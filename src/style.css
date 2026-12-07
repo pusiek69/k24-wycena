@@ -668,7 +668,9 @@ footer { border-top: 1px solid var(--line); padding: 26px 0 40px; }
   font-family: var(--sans); font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
   color: var(--vein); margin-bottom: 12px;
 }
-.pom-podpowiedz { color: var(--dim); font-size: 13px; margin: -4px 0 12px; }
+/* §2.9 (7.12.2026): zmierzony kontrast tej podpowiedzi wynosił 4,21:1,
+   czyli PONIŻEJ progu 4,5:1. --muted zamiast --dim daje ~8:1. */
+.pom-podpowiedz { color: var(--muted); font-size: 13px; margin: -4px 0 12px; }
 
 .pom-karty { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 9px; }
 .pom-karta {
@@ -804,31 +806,86 @@ footer { border-top: 1px solid var(--line); padding: 26px 0 40px; }
    polami, pola mają dotykowe 52–56 px i 18 px pisma (18px+ zapobiega też
    auto-zoomowi iOS przy fokusie), jednostka „cm" siedzi przy każdym polu. */
 .pom-odcinki { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
+/* §2.2: chipy podpowiedzi były drobne jak odnóżnik — teraz to cele dotykowe. */
+.pom-odcinek .chip-etykieta { min-height: 40px; padding: 8px 14px; }
+/* §2.7: ramka pamięci wymiarów ma być widoczna, dotąd ginęła. */
+.pom-pamiec { border-color: var(--line-hi) !important; }
+/* §2.8: na wąskim ekranie „Gotowe" bierze całą szerokość, a link zmiany
+   materiału schodzi pod spód — dotąd potrafiły się ścisnąć w jedną linię. */
+.pom-gotowe { min-height: 48px; }
+/* §2.6: odcinki zlewały się w jeden ciąg — teraz każdy element to karta
+   o stopień jaśniejsza od tła strony, z wyraźną ramką i odstępem. */
 .pom-odcinek {
   display: flex; flex-direction: column; gap: 10px;
-  background: var(--ink); border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 13px 14px 14px;
+  background: var(--slab); border: 1px solid var(--line); border-radius: 13px;
+  padding: 16px;
 }
 .pom-odcinek-glowa { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
 .pom-odcinek-tytul {
   font-family: var(--sans); font-size: 11px; font-weight: 700;
   letter-spacing: .12em; text-transform: uppercase; color: var(--vein);
 }
-.pom-wymiary { display: flex; align-items: flex-end; gap: 10px; }
+/* Rownamy do GORY: od 7.12.2026 pod glebokoscia stoi podpowiedz
+   o parapecie, a przy rownaniu do dolu rozjezdzala drugie pole. */
+.pom-wymiary { display: flex; align-items: flex-start; gap: 10px; }
 .pom-wymiar { display: flex; flex-direction: column; gap: 6px; flex: 1 1 0; min-width: 0; }
+/* §2.5: etykieta ma być wyraźnie DROBNIEJSZA od wartości (18 px),
+   żeby od razu było widać, co jest podpisem, a co liczbą. */
 .pom-wymiar-etykieta {
-  font-family: var(--sans); font-size: 12px; letter-spacing: .06em;
+  font-family: var(--sans); font-size: 11.5px; letter-spacing: .09em;
   text-transform: uppercase; color: var(--muted);
 }
-.pom-pole-zcm { display: flex; align-items: center; gap: 7px; }
-.pom-x { color: var(--dim); padding-bottom: 14px; }
-.pom-cm { font-family: var(--sans); font-size: 13px; color: var(--dim); flex: none; }
-.pom-pole {
-  width: 100%; min-width: 0; min-height: 52px;
+/* RESTYLING CZYTELNOŚCI KROKU WYMIARÓW (zlecenie Dawida, 7.12.2026).
+   Dawid: „ilość sztuk i ładniejszy […] interface taki czytelniejszy".
+   Zmienia się wyłącznie wygląd tego jednego kroku — pola, kolejność
+   i przepływ zostają dokładnie takie, jakie były. */
+
+/* §2.4: jednostka „cm" siedzi W RAMCE pola, nie obok niej. Ramka świeci
+   złotem przy fokusie (§2.10) — razem z polem, nie zamiast niego. */
+.pom-pole-ramka {
+  display: flex; align-items: center; min-height: 48px;
   background: var(--slab); border: 1px solid var(--line); border-radius: var(--radius);
-  color: var(--cream); font-family: var(--sans); font-size: 18px; padding: 12px 13px;
+  overflow: hidden;
 }
-.pom-pole:focus { outline: none; border-color: var(--vein); }
+.pom-pole-ramka:focus-within { border-color: var(--vein); }
+.pom-x { color: var(--dim); padding-bottom: 14px; }
+.pom-cm {
+  font-family: var(--sans); font-size: 13px; color: var(--muted);
+  flex: none; padding: 0 12px 0 2px;
+}
+.pom-pole {
+  width: 100%; min-width: 0; min-height: 46px;
+  background: none; border: none; border-radius: 0;
+  color: var(--cream); font-family: var(--sans); font-size: 18px; padding: 11px 12px;
+}
+.pom-pole:focus { outline: none; }
+/* §2.9: podpowiedzi pod polami muszą być czytelne, nie dekoracyjne —
+   --muted (#b6ad9d) na --ink daje ~8:1, --dim ocierało się o próg. */
+.pom-hint {
+  display: block; font-family: var(--sans); font-size: 12px;
+  line-height: 1.4; color: var(--muted); margin-top: 5px;
+}
+.pom-wyjasnienie { margin: 6px 0 0; }
+
+/* §1: stepper ilości — wzór z makiety grafika (ramka 1px, przyciski
+   32×32, licznik min. 20 px, bez pola tekstowego). */
+.pom-szt {
+  display: flex; align-items: center; flex: none; margin-left: auto;
+  border: 1px solid var(--line); border-radius: 9px;
+}
+.pom-szt button {
+  width: 32px; height: 32px; padding: 0;
+  background: none; border: none; cursor: pointer;
+  color: var(--vein-hi); font-family: var(--sans); font-size: 17px; line-height: 1;
+}
+.pom-szt button:hover { background: rgba(201, 168, 106, .10); }
+.pom-szt-licznik {
+  min-width: 20px; text-align: center;
+  font-family: var(--sans); font-size: 14.5px; font-weight: 700; color: var(--cream);
+}
+.pom-szt-et { font-family: var(--sans); font-size: 11px; color: var(--muted); padding: 0 8px 0 2px; }
+/* Przycisk usuwania stoi PO stepperze, więc to stepper odpycha go w prawo. */
+.pom-odcinek-glowa .pom-usun { margin-left: 0; width: 30px; height: 30px; }
 .pom-dodaj {
   background: transparent; border: 1px dashed var(--line-hi); border-radius: var(--radius);
   color: var(--vein); font-family: var(--sans); font-size: 13px; padding: 13px 16px;
@@ -2357,6 +2414,19 @@ button { color: var(--cream); background: transparent; }
   /* „← Wróć" w drzewku materiału (26.10.2026): na dotyku pełnoprawny cel,
      nie 30-pikselowy napis. */
   .pom-pomin { min-height: 48px; font-size: 14px; padding: 12px 14px; }
+  /* §2.4/§2.8 (7.12.2026): pola pod kciuk, „Gotowe" na pełną szerokość,
+     link zmiany materiału w osobnej linii pod nim. */
+  /* Stepper: makieta daje 32×32 px i tak ma wyglądać, ale na telefonie
+     cel dotykowy musi mieć ≥ 40 px — rośnie samo pole kliku, nie ramka. */
+  .pom-szt button { min-width: 40px; min-height: 40px; }
+  /* Dwa pola obok siebie na 375 px to dwie waskie kolumny, w ktorych
+     podpowiedz lamie sie na trzy linie i rozjezdza sasiada. Jedno pod
+     drugim: pelna szerokosc, wiekszy cel dotykowy, podpowiedz w linii. */
+  .pom-wymiary { flex-direction: column; align-items: stretch; gap: 12px; }
+  .pom-pole-ramka { min-height: 52px; }
+  .pom-pole { min-height: 50px; }
+  .pom-gotowe { display: block; width: 100%; }
+  .pomocnik .pom-gotowe + .pom-pomin { display: block; width: 100%; text-align: center; margin-top: 4px; }
 }
 
 /* ── pasek „Dla partnerów" przed stopką (29.10.2026) ──────────────────────

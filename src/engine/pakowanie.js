@@ -61,6 +61,26 @@ const RZAZ_DOMYSLNY_CM = DOMYSLNY_RZAZ_MM / 10;
  */
 const OBRZEZE_DOMYSLNE = 0;
 
+/**
+ * ILOŚĆ SZTUK JEDNEJ POZYCJI (zlecenie Dawida, 7.12.2026).
+ *
+ * Klient, który potrzebuje trzech identycznych parapetów, wpisywał dotąd
+ * trzy osobne odcinki o tych samych wymiarach. Teraz podaje jeden element
+ * i liczbę sztuk — ale MNOŻNIK SIEDZI TUTAJ, w silniku. Interfejs przekazuje
+ * samą liczbę i niczego nie liczy: ani metrów, ani ceny. Dzięki temu
+ * „60×250, 2 szt." to dokładnie te same dwie formatki w rozkroju i w kwocie,
+ * co dwa osobno wpisane odcinki 60×250 — bez drugiego miejsca, w którym
+ * dałoby się pomylić matematykę.
+ */
+export const MAKS_SZTUK = 9;
+
+/** 1–9. Brak wartości, zero, tekst i ułamki schodzą do 1 — wycena ma nie paść. */
+export function sztuki(wartosc) {
+  const n = Math.floor(Number(wartosc));
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(n, MAKS_SZTUK);
+}
+
 const PUSTY = {
   plytyPelne: 0,
   polowka: false,
@@ -83,8 +103,16 @@ export function upakuj(odcinki, plyta, opcje = {}) {
   // Domyślnie obrót wolno — tak samo jak w rozkroju.
   const rotacja = (o.rotacja ?? plyta?.rotacja) !== false;
 
+  /*
+   * Sztuki rozwijamy na osobne formatki ZANIM cokolwiek policzymy — dalej
+   * silnik nie wie, że pozycja miała ilość, i nie ma jak jej zgubić.
+   * Bez `szt` powstaje dokładnie jedna formatka, czyli stan sprzed 7.12.2026.
+   */
   const czyste = (odcinki || [])
-    .map((x) => ({ dl: Math.max(x?.dl || 0, x?.gl || 0), gl: Math.min(x?.dl || 0, x?.gl || 0) }))
+    .flatMap((x) => {
+      const formatka = { dl: Math.max(x?.dl || 0, x?.gl || 0), gl: Math.min(x?.dl || 0, x?.gl || 0) };
+      return Array.from({ length: sztuki(x?.szt) }, () => ({ ...formatka }));
+    })
     .filter((x) => x.dl > 0 && x.gl > 0);
 
   if (!czyste.length) return { ...PUSTY };

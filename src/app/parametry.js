@@ -1,4 +1,5 @@
 import { czystaEtykieta } from './etykiety-odcinkow.js';
+import { sztuki } from '../engine/pakowanie.js';
 /**
  * PARAMETRY WYCENY — tłumaczenie tego, co powiedział klient (albo konsultant),
  * na wejście kalkulatora.
@@ -65,10 +66,18 @@ export function odcinkiZParametrow(params) {
   return (Array.isArray(params?.odcinki) ? params.odcinki : [])
     .map((o) => {
       const etykieta = czystaEtykieta(o?.nazwa ?? o?.etykieta);
+      /*
+       * ILOŚĆ SZTUK (7.12.2026) — przepuszczamy ją dalej BEZ MNOŻENIA:
+       * formatki rozmnaża silnik (engine/pakowanie.js), tu jest tylko
+       * przystanek. Pola nie dopisujemy, gdy ilości nie było — wtedy
+       * wycena idzie ścieżką sprzed tej zmiany, co do złotówki.
+       */
+      const ile = sztuki(o?.szt ?? o?.sztuk ?? o?.ilosc);
       return {
         dl: Number(o?.w ?? o?.dl) || 0,
         gl: Number(o?.d ?? o?.gl) || 60, // domyślna głębokość blatu to 60 cm
         ...(etykieta ? { etykieta } : {}),
+        ...(ile > 1 ? { szt: ile } : {}),
       };
     })
     .filter((o) => o.dl > 0);

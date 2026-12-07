@@ -1430,7 +1430,13 @@ function skrocTranskrypcje(tekst, maks = 1800) {
  * `bezpiecznik` escape'uje podpis w wersji HTML — wpisuje go człowiek.
  */
 const opisOdcinkaMail = (o, bezpiecznik = (x) => x) => {
-  const wymiar = `${lb(o.gl, 0)}×${lb(o.dl, 0)} cm`;
+  /*
+   * ILOŚĆ SZTUK (7.12.2026): „Parapet: 25×150 cm — 3 szt.". Dawid czyta
+   * ten mail przed telefonem do klienta i ma od razu wiedzieć, ile
+   * elementów jedzie na pomiar. Przy jednej sztuce zdanie bez zmian.
+   */
+  const ile = Math.min(9, Math.max(1, Math.floor(Number(o?.szt)) || 1));
+  const wymiar = `${lb(o.gl, 0)}×${lb(o.dl, 0)} cm${ile > 1 ? ` — ${ile} szt.` : ''}`;
   const e = etykietaOdcinka(o);
   return e ? `${bezpiecznik(e)}: ${wymiar}` : wymiar;
 };

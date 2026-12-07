@@ -17,12 +17,23 @@
 const KLUCZ = 'k24h-wymiary';
 export const WAZNOSC_WYMIAROW_DNI = 90;
 
+/*
+ * Ilo\u015b\u0107 sztuk (7.12.2026) wraca razem z wymiarami: klient, kt\u00f3ry
+ * policzy\u0142 trzy parapety, po powrocie dostaje te same trzy, a nie jeden.
+ * Zapisujemy tylko warto\u015bci sensowne (1-9); brak pola znaczy jedna sztuka.
+ */
+const ileSztuk = (w) => {
+  const n = Math.floor(Number(w));
+  return Number.isFinite(n) && n > 1 ? Math.min(n, 9) : 1;
+};
+
 const czysteOdcinki = (odcinki) =>
   (Array.isArray(odcinki) ? odcinki : [])
     .map((o) => ({
       gl: Number(o?.gl) || 0,
       dl: Number(o?.dl) || 0,
       ...(o?.etykieta ? { etykieta: String(o.etykieta).slice(0, 40) } : {}),
+      ...(ileSztuk(o?.szt) > 1 ? { szt: ileSztuk(o.szt) } : {}),
     }))
     .filter((o) => o.gl > 0 && o.dl > 0)
     .slice(0, 12);
@@ -77,6 +88,6 @@ export function zapomnijWymiary({
 /** „Blat 60×300 cm + Wyspa 100×220 cm" — treść jednego jasnego pytania. */
 export function opisWymiarow(odcinki) {
   return czysteOdcinki(odcinki)
-    .map((o) => `${o.etykieta ? `${o.etykieta} ` : ''}${o.gl}×${o.dl} cm`)
+    .map((o) => `${o.etykieta ? `${o.etykieta} ` : ''}${o.gl}\u00d7${o.dl} cm${o.szt > 1 ? ` \u2014 ${o.szt} szt.` : ''}`)
     .join(' + ');
 }
