@@ -1,0 +1,266 @@
+{
+ "Altamonte": {
+  "slug": "altamonte",
+  "id": 68
+ },
+ "Badal Grey": {
+  "slug": "badal-grey",
+  "id": 85
+ },
+ "Brilliant Black": {
+  "slug": "brilliant-black",
+  "id": 4
+ },
+ "Brilliant White": {
+  "slug": "brilliant-white",
+  "id": 2
+ },
+ "Bronze Coast": {
+  "slug": "bronze-coast",
+  "id": 69
+ },
+ "Calacatta Aurelia": {
+  "slug": "calacatta-aurelia",
+  "id": 91
+ },
+ "Calacatta Olympos": {
+  "slug": "calacatta-olympos",
+  "id": 61
+ },
+ "Calacatta Serchio": {
+  "slug": "calacatta-serchio",
+  "id": 60
+ },
+ "Calacatta Volegno": {
+  "slug": "calacatta-volegno",
+  "id": 1
+ },
+ "Country Rose": {
+  "slug": "country-rose",
+  "id": 81
+ },
+ "Crystal Absolute White": {
+  "slug": "crystal-absolute-white",
+  "id": 13
+ },
+ "Crystal Anthracite Pure": {
+  "slug": "crystal-anthracite-pure",
+  "id": 19
+ },
+ "Crystal Calacatta Silva": {
+  "slug": "crystal-calacatta-silva",
+  "id": 34
+ },
+ "Crystal Diamond": {
+  "slug": "crystal-diamond",
+  "id": 15
+ },
+ "Crystal Polar White": {
+  "slug": "crystal-polar-white",
+  "id": 14
+ },
+ "Crystal Royal": {
+  "slug": "crystal-royal",
+  "id": 17
+ },
+ "Duna Beige": {
+  "slug": "duna-beige",
+  "id": 86
+ },
+ "Dynasty White": {
+  "slug": "dynasty-white",
+  "id": 94
+ },
+ "Elegance Eco Nev": {
+  "slug": "elegance-eco-nev",
+  "id": 29
+ },
+ "Elysian Gold": {
+  "slug": "elysian-gold",
+  "id": 87
+ },
+ "Emperador Beige": {
+  "slug": "emperador-beige",
+  "id": 92
+ },
+ "Glencoe": {
+  "slug": "glencoe",
+  "id": 71
+ },
+ "Gobi Black": {
+  "slug": "gobi-black",
+  "id": 20
+ },
+ "Gobi Grey": {
+  "slug": "gobi-grey",
+  "id": 18
+ },
+ "Gobi Urban": {
+  "slug": "gobi-urban",
+  "id": 44
+ },
+ "Harmonia Navajo": {
+  "slug": "harmonia-navajo",
+  "id": 62
+ },
+ "Mistral White (gat. STQ)": {
+  "slug": "mistral-white",
+  "id": 89
+ },
+ "Mistral White": {
+  "slug": "mistral-white",
+  "id": 89
+ },
+ "Morning Daisy": {
+  "slug": "morning-daisy",
+  "id": 79
+ },
+ "Mystery White": {
+  "slug": "mystery-white",
+  "id": 39
+ },
+ "Noble Arco Gold": {
+  "slug": "noble-arco-gold",
+  "id": 98
+ },
+ "Noble Arco": {
+  "slug": "noble-arco",
+  "id": 43
+ },
+ "Noble Arctic Night": {
+  "slug": "noble-arctic-night",
+  "id": 100
+ },
+ "Noble Areti Bianco": {
+  "slug": "noble-areti-bianco",
+  "id": 28
+ },
+ "Noble Athos Brown": {
+  "slug": "noble-athos-brown",
+  "id": 22
+ },
+ "Noble Botticino": {
+  "slug": "noble-botticino",
+  "id": 12
+ },
+ "Noble Carrara": {
+  "slug": "noble-carrara",
+  "id": 76
+ },
+ "Noble Concrete Grey": {
+  "slug": "noble-concrete-grey",
+  "id": 23
+ },
+ "Noble Imperial Grey": {
+  "slug": "noble-imperial-grey",
+  "id": 24
+ },
+ "Noble Ivory White": {
+  "slug": "noble-ivory-white",
+  "id": 25
+ },
+ "Noble Linea": {
+  "slug": "noble-linea",
+  "id": 35
+ },
+ "Noble Olympos Mist": {
+  "slug": "noble-olympos-mist",
+  "id": 26
+ },
+ "Noble Pietra Grey": {
+  "slug": "noble-pietra-grey",
+  "id": 27
+ },
+ "Noble Pro Cloud": {
+  "slug": "noble-pro-cloud",
+  "id": 32
+ },
+ "Noble Pro Frost": {
+  "slug": "noble-pro-frost",
+  "id": 31
+ },
+ "Noble Quartzite": {
+  "slug": "noble-quartzite",
+  "id": 54
+ },
+ "Noble Supreme Brass": {
+  "slug": "noble-supreme-brass",
+  "id": 102
+ },
+ "Noble Supreme White": {
+  "slug": "noble-supreme-white",
+  "id": 9
+ },
+ "Noble Troya": {
+  "slug": "noble-troya",
+  "id": 11
+ },
+ "Noble Villa": {
+  "slug": "noble-villa",
+  "id": 48
+ },
+ "Noble Vintage": {
+  "slug": "noble-vintage",
+  "id": 57
+ },
+ "Nuova Crema": {
+  "slug": "nuova-crema",
+  "id": 96
+ },
+ "Pearl Delta": {
+  "slug": "pearl-delta",
+  "id": 49
+ },
+ "Perla Champagne": {
+  "slug": "perla-champagne",
+  "id": 97
+ },
+ "Perlado Bronze": {
+  "slug": "perlado-bronze",
+  "id": 93
+ },
+ "Starlight Black": {
+  "slug": "starlight-black",
+  "id": 8
+ },
+ "Starlight White": {
+  "slug": "starlight-white",
+  "id": 3
+ },
+ "Taj Mahal Gold (gat. STQ)": {
+  "slug": "taj-mahal-gold",
+  "id": 88
+ },
+ "Taj Mahal Gold": {
+  "slug": "taj-mahal-gold",
+  "id": 88
+ },
+ "Taurus Black": {
+  "slug": "taurus-black",
+  "id": 21
+ },
+ "Taurus Terazzo Dark": {
+  "slug": "taurus-terazzo-dark",
+  "id": 41
+ },
+ "Taurus Terazzo Grey": {
+  "slug": "taurus-terazzo-grey",
+  "id": 36
+ },
+ "Venato Oro": {
+  "slug": "venato-oro",
+  "id": 95
+ },
+ "Verde Peak": {
+  "slug": "verde-peak",
+  "id": 70
+ },
+ "Wedding Lily": {
+  "slug": "wedding-lily",
+  "id": 80
+ },
+ "Wild Yucca": {
+  "slug": "wild-yucca",
+  "id": 82
+ }
+}

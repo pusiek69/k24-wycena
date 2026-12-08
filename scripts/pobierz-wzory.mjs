@@ -221,6 +221,23 @@ async function main() {
     }
   }
 
+  /*
+   * TECHNISTONE (8.12.2026) — jak Cosentino: przypisanie „dekor → slug"
+   * gotowe w scripts/kolory-technistone.json, pliki pobiera
+   * scripts/pobierz-wzory-technistone.mjs. Mapujemy po kluczach JSON-a,
+   * a nie po technistone.dekory.json, bo cennik dokłada dekory kampanii
+   * (np. „Mistral White (gat. STQ)"), których w pliku generowanym nie ma.
+   */
+  const TECHNISTONE = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'kolory-technistone.json'), 'utf8'));
+  przypisane.technistone = {};
+  for (const [nazwa, v] of Object.entries(TECHNISTONE)) {
+    if (fs.existsSync(path.join(KATALOG, 'technistone', `${v.slug}-slab.webp`))) {
+      przypisane.technistone[nazwa] = { k: v.slug, slab: true };
+    } else {
+      bezZdjecia.push(`technistone: ${nazwa}`);
+    }
+  }
+
   const tresc = `/**
  * WZORY KAMIENIA — mapa „dekor z cennika → pliki ze zdjęciami".
  *

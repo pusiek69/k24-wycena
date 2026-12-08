@@ -808,6 +808,272 @@ export const WZORY = {
       "k": "trance",
       "slab": true
     }
+  },
+  "technistone": {
+    "Altamonte": {
+      "k": "altamonte",
+      "slab": true
+    },
+    "Badal Grey": {
+      "k": "badal-grey",
+      "slab": true
+    },
+    "Brilliant Black": {
+      "k": "brilliant-black",
+      "slab": true
+    },
+    "Brilliant White": {
+      "k": "brilliant-white",
+      "slab": true
+    },
+    "Bronze Coast": {
+      "k": "bronze-coast",
+      "slab": true
+    },
+    "Calacatta Aurelia": {
+      "k": "calacatta-aurelia",
+      "slab": true
+    },
+    "Calacatta Olympos": {
+      "k": "calacatta-olympos",
+      "slab": true
+    },
+    "Calacatta Serchio": {
+      "k": "calacatta-serchio",
+      "slab": true
+    },
+    "Calacatta Volegno": {
+      "k": "calacatta-volegno",
+      "slab": true
+    },
+    "Country Rose": {
+      "k": "country-rose",
+      "slab": true
+    },
+    "Crystal Absolute White": {
+      "k": "crystal-absolute-white",
+      "slab": true
+    },
+    "Crystal Anthracite Pure": {
+      "k": "crystal-anthracite-pure",
+      "slab": true
+    },
+    "Crystal Calacatta Silva": {
+      "k": "crystal-calacatta-silva",
+      "slab": true
+    },
+    "Crystal Diamond": {
+      "k": "crystal-diamond",
+      "slab": true
+    },
+    "Crystal Polar White": {
+      "k": "crystal-polar-white",
+      "slab": true
+    },
+    "Crystal Royal": {
+      "k": "crystal-royal",
+      "slab": true
+    },
+    "Duna Beige": {
+      "k": "duna-beige",
+      "slab": true
+    },
+    "Dynasty White": {
+      "k": "dynasty-white",
+      "slab": true
+    },
+    "Elegance Eco Nev": {
+      "k": "elegance-eco-nev",
+      "slab": true
+    },
+    "Elysian Gold": {
+      "k": "elysian-gold",
+      "slab": true
+    },
+    "Emperador Beige": {
+      "k": "emperador-beige",
+      "slab": true
+    },
+    "Glencoe": {
+      "k": "glencoe",
+      "slab": true
+    },
+    "Gobi Black": {
+      "k": "gobi-black",
+      "slab": true
+    },
+    "Gobi Grey": {
+      "k": "gobi-grey",
+      "slab": true
+    },
+    "Gobi Urban": {
+      "k": "gobi-urban",
+      "slab": true
+    },
+    "Harmonia Navajo": {
+      "k": "harmonia-navajo",
+      "slab": true
+    },
+    "Mistral White (gat. STQ)": {
+      "k": "mistral-white",
+      "slab": true
+    },
+    "Mistral White": {
+      "k": "mistral-white",
+      "slab": true
+    },
+    "Morning Daisy": {
+      "k": "morning-daisy",
+      "slab": true
+    },
+    "Mystery White": {
+      "k": "mystery-white",
+      "slab": true
+    },
+    "Noble Arco Gold": {
+      "k": "noble-arco-gold",
+      "slab": true
+    },
+    "Noble Arco": {
+      "k": "noble-arco",
+      "slab": true
+    },
+    "Noble Arctic Night": {
+      "k": "noble-arctic-night",
+      "slab": true
+    },
+    "Noble Areti Bianco": {
+      "k": "noble-areti-bianco",
+      "slab": true
+    },
+    "Noble Athos Brown": {
+      "k": "noble-athos-brown",
+      "slab": true
+    },
+    "Noble Botticino": {
+      "k": "noble-botticino",
+      "slab": true
+    },
+    "Noble Carrara": {
+      "k": "noble-carrara",
+      "slab": true
+    },
+    "Noble Concrete Grey": {
+      "k": "noble-concrete-grey",
+      "slab": true
+    },
+    "Noble Imperial Grey": {
+      "k": "noble-imperial-grey",
+      "slab": true
+    },
+    "Noble Ivory White": {
+      "k": "noble-ivory-white",
+      "slab": true
+    },
+    "Noble Linea": {
+      "k": "noble-linea",
+      "slab": true
+    },
+    "Noble Olympos Mist": {
+      "k": "noble-olympos-mist",
+      "slab": true
+    },
+    "Noble Pietra Grey": {
+      "k": "noble-pietra-grey",
+      "slab": true
+    },
+    "Noble Pro Cloud": {
+      "k": "noble-pro-cloud",
+      "slab": true
+    },
+    "Noble Pro Frost": {
+      "k": "noble-pro-frost",
+      "slab": true
+    },
+    "Noble Quartzite": {
+      "k": "noble-quartzite",
+      "slab": true
+    },
+    "Noble Supreme Brass": {
+      "k": "noble-supreme-brass",
+      "slab": true
+    },
+    "Noble Supreme White": {
+      "k": "noble-supreme-white",
+      "slab": true
+    },
+    "Noble Troya": {
+      "k": "noble-troya",
+      "slab": true
+    },
+    "Noble Villa": {
+      "k": "noble-villa",
+      "slab": true
+    },
+    "Noble Vintage": {
+      "k": "noble-vintage",
+      "slab": true
+    },
+    "Nuova Crema": {
+      "k": "nuova-crema",
+      "slab": true
+    },
+    "Pearl Delta": {
+      "k": "pearl-delta",
+      "slab": true
+    },
+    "Perla Champagne": {
+      "k": "perla-champagne",
+      "slab": true
+    },
+    "Perlado Bronze": {
+      "k": "perlado-bronze",
+      "slab": true
+    },
+    "Starlight Black": {
+      "k": "starlight-black",
+      "slab": true
+    },
+    "Starlight White": {
+      "k": "starlight-white",
+      "slab": true
+    },
+    "Taj Mahal Gold (gat. STQ)": {
+      "k": "taj-mahal-gold",
+      "slab": true
+    },
+    "Taj Mahal Gold": {
+      "k": "taj-mahal-gold",
+      "slab": true
+    },
+    "Taurus Black": {
+      "k": "taurus-black",
+      "slab": true
+    },
+    "Taurus Terazzo Dark": {
+      "k": "taurus-terazzo-dark",
+      "slab": true
+    },
+    "Taurus Terazzo Grey": {
+      "k": "taurus-terazzo-grey",
+      "slab": true
+    },
+    "Venato Oro": {
+      "k": "venato-oro",
+      "slab": true
+    },
+    "Verde Peak": {
+      "k": "verde-peak",
+      "slab": true
+    },
+    "Wedding Lily": {
+      "k": "wedding-lily",
+      "slab": true
+    },
+    "Wild Yucca": {
+      "k": "wild-yucca",
+      "slab": true
+    }
   }
 };
 
