@@ -5,7 +5,7 @@ import {
   ETYKIETA_MATERIALU,
   ETYKIETA_PRAC,
 } from './pozycje-klienta.js';
-import { opisPlyt } from '../engine/pakowanie.js';
+import { opisPlyt, sztuki } from '../engine/pakowanie.js';
 import {
   szukajTanszych,
   tanszaPrzezPolowke,
@@ -587,6 +587,15 @@ export function opisOdcinkow(w) {
    * Z podpisami: „Wyspa: 90×200 + Fartuch: 6×240 cm". Wymiary zostają
    * na swoim miejscu — podpis mówi, KTÓRY to blat, a nie ile mierzy.
    */
+  /*
+   * Ilość sztuk (7.12.2026): bez niej „60×250 cm (5 m.b.)" wygląda na
+   * pomyłkę w metrach. Przy samych jedynkach zdanie zostaje jak dotąd.
+   */
+  if (o.some((x) => sztuki(x.szt) > 1)) {
+    return o
+      .map((x) => `${opisOdcinkaZWymiarem(x)} cm${sztuki(x.szt) > 1 ? ` — ${sztuki(x.szt)} szt.` : ''}`)
+      .join(' + ');
+  }
   return o.map((x) => opisOdcinkaZWymiarem(x)).join(' + ') + ' cm';
 }
 
