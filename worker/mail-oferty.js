@@ -9,6 +9,8 @@
  * Dzięki wydzieleniu da się to też przetestować w gołym node.
  */
 
+import { blokDekoru } from './zdjecie-dekoru.js';
+
 export const TEMAT_OFERTY = 'Wycena przygotowana przez Dawida Ząbka — Kamieniarstwo 24h';
 
 /**
@@ -114,6 +116,7 @@ export function mailOferty(imie, o, link) {
     <p style="margin:0 0 18px;font-size:28px;font-weight:bold">${przekreslona}${kwota}</p>
     ${gratisy ? `<ul style="margin:0 0 18px;padding-left:20px;font-size:14px">${gratisy}</ul>` : ''}
     ${wiadomoscDawida(o.wiadomosc)}
+    ${blokDekoru(o.parametry, { jasny: true }).replace('margin:18px 0 0', 'margin:0 0 18px')}
     ${rozrysZajawka(o)}
     ${wariantyWMailu(o)}
     <p style="margin:0 0 22px"><a href="${link}" style="display:inline-block;background:#8a6a2f;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-size:15px">Zobacz pełne rozbicie wyceny →</a></p>

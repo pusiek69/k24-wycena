@@ -51,6 +51,7 @@ import { etykietaTerminu, pilny, znanyTermin } from '../src/app/termin.js';
 import { dzwonic, etykietaKanalu, odmowiono, znanyKanal } from '../src/app/kontakt-telefon.js';
 import { etykietaOdcinka, podpisOdcinka } from '../src/app/etykiety-odcinkow.js';
 import { resend, nadawca, doDawida } from './poczta.js';
+import { blokDekoru } from './zdjecie-dekoru.js';
 import {
   zapiszLead,
   zapiszFeedback,
@@ -1939,6 +1940,7 @@ function mailDoKlienta(imie, wycena, uwaga, linkPlyty, szczegoly) {
       ${esc(wycena) || 'Wycenę przekażemy telefonicznie.'}
     </div>
     ${podsumowanieDlaKlienta(szczegoly)}
+    ${blokDekoru(szczegoly?.parametry)}
     ${
       uwaga
         ? `<p style="background:#241f19;border-left:3px solid #c9a86a;border-radius:4px;
