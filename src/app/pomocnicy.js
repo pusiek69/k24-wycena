@@ -618,10 +618,8 @@ export function pomocnikWymiary(wyslij) {
           h(
             'div',
             { class: 'pom-wymiary' },
-            /* §2.3, zyczenie Dawida z 7.12: parapet dokleja sie do glebokosci,
-               a nikt o tym nie pamieta przy pomiarze. */
-            pole('G\u0142\u0119boko\u015b\u0107', '60', o.gl, (v) => (o.gl = v), false,
-              'Blat przechodzi w parapet? Dolicz do g\u0142\u0119boko\u015bci ok. 20 cm.'),
+            /* Podpowiedz o parapecie pod glebokoscia usunieta 8.12 na prosbe Dawida. */
+            pole('G\u0142\u0119boko\u015b\u0107', '60', o.gl, (v) => (o.gl = v), false),
             h('span', { class: 'pom-x', 'aria-hidden': 'true' }, '\u00d7'),
             pole('D\u0142ugo\u015b\u0107', 'np. 300', o.dl, (v) => (o.dl = v), true)
           ),
