@@ -702,15 +702,28 @@ export function pomocnikWymiary(wyslij) {
  *   • kuchnia  — zlew, płyta indukcyjna, otwory. Zawsze z montażem.
  *   • łazienka — umywalka (rodzaj i liczba), otwory, montaż albo odbiór własny.
  *     O płytę indukcyjną nie pytamy, bo w łazience jej nie ma.
+ *
+ * GRUBOŚĆ (8.12.2026): gdy wybrany dekor jest w cenniku w kilku grubościach
+ * (Dekton 8/12/20, Silestone 12/20/30, Laminam 12/20…), pokazujemy ją tu
+ * jako zwykłe przyciski, z zaznaczoną grubością domyślną. Dotąd o grubość
+ * dopytywał asystent w czacie i klient musiał sam odpisać — przy spieku
+ * wyglądało to tak, jakby kalkulator stanął. Asystent zostaje jako zapas:
+ * gdy przycisków nie było (jedna grubość, wyprzedaż, kamień naturalny),
+ * wszystko idzie jak dotąd.
+ *
+ * @param {{grubosci?: string[], domyslna?: string, opisy?: Record<string,string>}} [grubosc]
  */
-export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia') {
+export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia', grubosc = {}) {
   const lazienka = pomieszczenie === 'lazienka';
+  const grubosci = Array.isArray(grubosc.grubosci) ? grubosc.grubosci.map(String) : [];
+  const zGruboscia = grubosci.length > 1;
   const wybor = {
     zlew: lazienka ? 'podwieszana' : 'podwieszany',
     zlewy: 1,
     indukcja: 'nakładana',
     otwory: 1,
     dostawa: 'montaz',
+    grubosc: grubosci.includes(String(grubosc.domyslna)) ? String(grubosc.domyslna) : grubosci[0],
   };
 
   /** Grupa przycisków, gdzie wartością jest sama etykieta. */
@@ -780,6 +793,44 @@ export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia') {
       'a odbiór jest w zakładzie przy ul. Szpitalnej 8 w Tarnobrzegu.'
   );
 
+  /*
+   * Grubość — tylko przy kilku do wyboru. Podpowiedź pod przyciskami mówi
+   * słowami z cennika, czym się różnią (np. „12 mm — standard na blat").
+   */
+  const opisyGrubosci = grubosc.opisy || {};
+  const podpowiedzGrubosci = h('span', { class: 'pom-podpowiedz' }, opisyGrubosci[wybor.grubosc] || '');
+  const gruboscGrupa = zGruboscia
+    ? h(
+        'div',
+        { class: 'pom-grupa' },
+        h('span', { class: 'pom-grupa-label' }, 'Grubość blatu'),
+        h(
+          'div',
+          { class: 'o-warianty' },
+          grubosci.map((g) =>
+            h(
+              'button',
+              {
+                class: 'wariant' + (wybor.grubosc === g ? ' sel' : ''),
+                type: 'button',
+                onclick: (e) => {
+                  wybor.grubosc = g;
+                  [...e.target.parentElement.children].forEach((b) => b.classList.remove('sel'));
+                  e.target.classList.add('sel');
+                  podpowiedzGrubosci.textContent = opisyGrubosci[g] || '';
+                },
+              },
+              `${g} mm`
+            )
+          )
+        ),
+        podpowiedzGrubosci
+      )
+    : null;
+
+  // Bez wyboru grubości zdanie jest co do znaku takie jak przed 8.12.2026.
+  const zdanieGrubosci = () => (zGruboscia ? `Grubość blatu: ${wybor.grubosc} mm. ` : '');
+
   const opis = () =>
     lazienka
       ? `Umywalka ${wybor.zlew}, liczba umywalek: ${wybor.zlewy}, ` +
@@ -787,13 +838,14 @@ export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia') {
         (wybor.dostawa === 'odbior'
           ? 'bez montażu — odbiór własny z zakładu'
           : 'z montażem u klienta') +
-        '. Proszę o wycenę blatu łazienkowego.'
+        `. ${zdanieGrubosci()}Proszę o wycenę blatu łazienkowego.`
       : `Zlew ${wybor.zlew}, płyta indukcyjna ${wybor.indukcja}, ` +
         `otwory w blacie: ${wybor.otwory}, z montażem u klienta. ` +
-        'Proszę o wycenę blatu kuchennego.';
+        `${zdanieGrubosci()}Proszę o wycenę blatu kuchennego.`;
 
   return ramka(
     { tytul: 'Kilka szczegółów i liczymy', krok: 'szczegoly' },
+    gruboscGrupa,
     ...(lazienka
       ? [
           grupa('Umywalka', 'zlew', ['podwieszana', 'nablatowa']),
@@ -822,7 +874,7 @@ export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia') {
     h(
       'div',
       { class: 'nav' },
-      h('button', { class: 'btn', type: 'button', onclick: () => wyslij('szczegoly', opis()) }, 'Policz wycenę →')
+      h('button', { class: 'btn', type: 'button', onclick: () => wyslij('szczegoly', opis(), zGruboscia ? { grubosc: wybor.grubosc } : {}) }, 'Policz wycenę →')
     ),
     // Jak przy wymiarach: zmiana materiału nie kasuje tego, co już podane.
     h(

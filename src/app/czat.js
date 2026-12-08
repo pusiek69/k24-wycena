@@ -1,5 +1,5 @@
 import { h, liczba } from './dom.js';
-import { FIRMY, firmaWgSlug, gruboscDomyslna } from '../firms/index.js';
+import { FIRMY, firmaWgSlug, gruboscDomyslna, grubosciDekoru } from '../firms/index.js';
 import {
   SLUG as WYPRZEDAZ_SLUG,
   doPokazania,
@@ -107,6 +107,18 @@ export function uruchomCzat(root, akcje = {}) {
     // Kod podany, zanim znaliśmy nazwę wzoru — czeka na sprawdzenie.
     kodOczekujacy: null,
     szukamPlyt: false,
+    /*
+     * Grubość kliknięta w kroku szczegółów (8.12.2026) — razem z materiałem
+     * i dekorem, dla których ją wybrano. Po zmianie materiału przestaje
+     * pasować i po prostu nie jest używana: nikt nie musi jej kasować.
+     */
+    gruboscWybrana: null,
+  };
+
+  /** Kliknięta grubość, o ile dotyczy tego samego materiału i dekoru. */
+  const kliknietaGrubosc = (slug, dekor) => {
+    const g = stan.gruboscWybrana;
+    return g && g.material === slug && g.dekor === dekor ? g.grubosc : null;
   };
 
   const rozmowa = h('div', { class: 'czat', 'aria-live': 'polite' });
@@ -322,6 +334,12 @@ export function uruchomCzat(root, akcje = {}) {
     }
 
     const wybor = przelozParametry(params);
+    /*
+     * Kliknięcie ma pierwszeństwo przed tym, co model odczytał z rozmowy —
+     * ta sama zasada co przy płycie z wyprzedaży wyżej.
+     */
+    const gruboscKlik = wybor && kliknietaGrubosc(wybor.slug, wybor.dane?.dekor);
+    if (gruboscKlik) wybor.dane.grubosc = gruboscKlik;
     if (!wybor) {
       dodajWiadomosc(
         'konsultant',
@@ -660,7 +678,7 @@ export function uruchomCzat(root, akcje = {}) {
 
     const w = wycen(firma, {
       dekor: stan.dekor,
-      grubosc: gruboscDomyslna(firma, stan.dekor),
+      grubosc: kliknietaGrubosc(stan.material, stan.dekor) || gruboscDomyslna(firma, stan.dekor),
       odcinki: stan.odcinki,
       opcje: opcjeZeSzczegolow(stan.opcje, stan.pomieszczenie),
     });
@@ -738,7 +756,7 @@ export function uruchomCzat(root, akcje = {}) {
       el = pomocnikKamien(szukajPlyt, podajKodRecznie, wybrano);
     else if (!stan.dekor) el = pomocnikDekor(stan.material, wybrano);
     else if (!stan.wymiary) el = pomocnikWymiary(wybrano);
-    else if (!stan.szczegoly) el = pomocnikSzczegoly(wybrano, stan.pomieszczenie);
+    else if (!stan.szczegoly) el = pomocnikSzczegoly(wybrano, stan.pomieszczenie, gruboscDoWyboru());
 
     if (el) {
       rozmowa.append(el);
@@ -746,8 +764,20 @@ export function uruchomCzat(root, akcje = {}) {
     }
   }
 
+  /**
+   * Grubości do pokazania jako przyciski. Pusta lista (jedna grubość,
+   * wyprzedaż, kamień naturalny, cena ręczna) = krok wygląda jak dotąd.
+   */
+  function gruboscDoWyboru() {
+    const firma = stan.material && stan.dekor ? firmaMaterialu(stan.material, stan.dekor) : null;
+    if (!firma || firma.trybCeny === 'reczna' || !firma.dekory?.[stan.dekor]) return {};
+    const grubosci = grubosciDekoru(firma, stan.dekor);
+    if (grubosci.length < 2) return {};
+    return { grubosci, domyslna: gruboscDomyslna(firma, stan.dekor), opisy: firma.opisGrubosci || {} };
+  }
+
   /** Kliknięcie w pomocniku = wysłana wiadomość + przejście do kolejnego kroku. */
-  function wybrano(wartosc, wiadomosc) {
+  function wybrano(wartosc, wiadomosc, dodatki = {}) {
     // Krok „kuchnia czy łazienka" — od tego zależy zestaw dalszych pytań.
     if (typeof wartosc === 'string' && wartosc.startsWith('pomieszczenie:')) {
       stan.pomieszczenie = wartosc.slice(14);
@@ -824,6 +854,9 @@ export function uruchomCzat(root, akcje = {}) {
     } else if (wartosc === 'szczegoly') {
       stan.szczegoly = true;
       stan.opcje = odczytajSzczegoly(wiadomosc);
+      stan.gruboscWybrana = dodatki?.grubosc
+        ? { material: stan.material, dekor: stan.dekor, grubosc: String(dodatki.grubosc) }
+        : null;
     }
     wyslij(wiadomosc);
   }
