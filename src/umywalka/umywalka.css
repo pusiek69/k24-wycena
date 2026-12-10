@@ -363,9 +363,60 @@ tfoot tr:last-child td { color: var(--mute); font-weight: 500; font-size: 14px; 
 .stopka { padding: 0 max(3vw, 16px) 100px; max-width: 1440px; margin: 0 auto; color: var(--mute); font-size: 13px; }
 .stopka p { margin: 6px 0; }
 
+/* ─────────── przebudowa wg wzorca konfiguratorów (10.12.2026) ─────────── */
+
+/* Zakładki sekcji — przyklejone nad panelem, jak w dobrych konfiguratorach:
+   klient widzi, co jeszcze zostało, i skacze do sekcji jednym kliknięciem. */
+.kroki {
+  position: sticky; top: 12px; z-index: 4;
+  display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px;
+}
+.kroki::-webkit-scrollbar { display: none; }
+.kroki a {
+  flex: 1 0 auto; text-align: center; padding: 10px 12px; min-height: 44px; box-sizing: border-box;
+  border-radius: 9px; color: var(--mute); text-decoration: none; font-size: 14px; font-weight: 600; white-space: nowrap;
+}
+.kroki a:hover { color: var(--ink); }
+.kroki a.on { background: rgba(201, 168, 106, 0.16); color: var(--acc-hi); box-shadow: inset 0 0 0 1px var(--acc); }
+.sekcja { scroll-margin-top: 76px; }
+
+/* Zakres pod suwakiem: „min. 60 cm … maks. 240 cm". */
+.mm { display: flex; justify-content: space-between; font-size: 12px; color: var(--mute); margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+/* Wyszukiwarka w pełnym katalogu wzorów. */
+.szukaj {
+  width: 100%; box-sizing: border-box; min-height: 44px; margin: 0 0 8px; padding: 10px 12px;
+  border-radius: 10px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); font: inherit; font-size: 16px;
+}
+.szukaj:focus { outline: none; border-color: var(--acc); }
+
+/* Podsumowanie wyborów. */
+.podsum { margin: 0; }
+.podsum > div {
+  display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 4px 10px; align-items: baseline;
+  padding: 10px 0; border-bottom: 1px solid var(--line);
+}
+.podsum dt { color: var(--mute); font-size: 13px; }
+.podsum dd { margin: 0; font-size: 15px; }
+.podsum dd.zmien a {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 4px;
+  color: var(--acc-hi); font-size: 14px; font-weight: 600; text-decoration: none;
+}
+
 @media (max-width: 960px) {
   .app { grid-template-columns: minmax(0, 1fr); }
-  .stage { position: relative; top: 0; height: clamp(380px, 72vw, 560px); min-height: 0; }
+  /*
+   * Na telefonie podgląd PRZYKLEJA SIĘ u góry (wzorzec z konfiguratorów:
+   * bryła zawsze w polu widzenia). Dotąd stał tylko na początku strony
+   * i przy zmianie kamienia czy zlewu niżej klient nie widział, co się
+   * dzieje. Jest niższy niż wcześniej, żeby zostało miejsce na opcje.
+   * Przeciąganie w pionie dalej przewija stronę (touch-action: pan-y).
+   */
+  .app { --scena-h: clamp(250px, 38svh, 340px); }
+  .stage { position: sticky; top: 0; z-index: 4; height: var(--scena-h); min-height: 0; border-radius: 0 0 14px 14px; }
+  .kroki { top: var(--scena-h); }
+  .sekcja { scroll-margin-top: calc(var(--scena-h) + 64px); }
   .mbar { display: flex; transition: transform 0.2s; }
   .mbar.off { transform: translateY(110%); }
   body { padding-bottom: 84px; }

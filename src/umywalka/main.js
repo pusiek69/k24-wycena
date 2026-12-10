@@ -68,7 +68,18 @@ const CENA_PO_FORMULARZU = true;
  * płyty do 330 × 163 cm, czyli większe niż standardowe 320 × 160: długa
  * umywalka wychodzi z jednej płyty tam, gdzie indziej trzeba by ją łączyć.
  */
-const FIRMY = [keralini, avantQuartz, silestone, dekton];
+const WSZYSTKIE_FIRMY = [keralini, avantQuartz, silestone, dekton];
+
+/*
+ * PRZEŁĄCZNIK MAREK (decyzja Dawida, 10.12.2026: „umywalki robione na
+ * podstawie Avanta i Keralini"). Silestone i Dekton zostają podpięte,
+ * ale wyłączone — żeby je przywrócić, wystarczy dopisać ich slugi tutaj.
+ * Nic innego nie trzeba ruszać: lista wzorów, liczniki i adresy biorą
+ * marki z `FIRMY`, a stary link z wyłączoną marką wraca do domyślnego wzoru.
+ */
+const MARKI_UMYWALEK = ['keralini', 'avant-quartz'];
+const FIRMY = WSZYSTKIE_FIRMY.filter((f) => MARKI_UMYWALEK.includes(f.slug));
+const nazwaMarki = (slugMarki) => FIRMY.find((f) => f.slug === slugMarki)?.nazwa || slugMarki;
 const $ = (s) => document.querySelector(s);
 const fd = (v) => (Math.round(v * 10) / 10).toLocaleString('pl-PL');
 const f2 = (v) => v.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -110,6 +121,7 @@ let FORMATKI = [];
 let podglad = null;
 let odcienFiltr = null;
 let pelnyKatalog = false;
+let szukanyWzor = '';
 let wyslane = null;
 let przypiete = null;
 
@@ -205,6 +217,38 @@ function rysuj() {
   rysujOdczyt();
   rysujOstrzezenia();
   rysujPolowke();
+  rysujPodsumowanie();
+}
+
+/*
+ * PODSUMOWANIE (wzorzec konfiguratorów, 10.12.2026) — wszystkie wybory
+ * w jednym miejscu, przed formularzem. Każdy wiersz ma „Zmień", który
+ * przenosi do swojej sekcji. Kwoty tu nie ma: cena jest po kontakcie.
+ */
+function rysujPodsumowanie() {
+  const box = $('#podsum');
+  if (!box) return;
+  const rodzaj = S.mode === 'int' ? 'Zlew wycięty w kamieniu' : S.mode === 'under' ? 'Blat pod umywalkę podblatową' : 'Blat pod umywalkę nablatową';
+  const ile =
+    S.mode === 'int'
+      ? S.n === 2 ? 'dwa zlewy' : 'jeden zlew'
+      : `${S.n} ${S.n === 1 ? 'umywalka' : 'umywalki'}`;
+  const wyciecie = S.mode === 'top' ? '' : ` · ${S.mode === 'int' ? 'zlew' : 'otwór'} ${fd(S.sL)} × ${fd(S.sW)} cm`;
+  const boki = S.left && S.right ? 'oba boki' : S.left ? 'lewy bok' : S.right ? 'prawy bok' : 'bez boków';
+  const wiersze = [
+    ['Rodzaj', rodzaj, 's-wymiary'],
+    ['Blat', `${fd(S.L)} × ${fd(S.W)} cm, krawędź ${fd(S.H)} cm (${boki})`, 's-wymiary'],
+    ['Umywalka', ile + wyciecie, 'sinkCard'],
+    ['Kamień', `${nazwaMarki(S.marka)} · ${S.dekor}, płyta ${fd(Number(S.grubosc) / 10)} cm`, 's-kamien'],
+    ['Dodatki', `otwory: ${S.holes} · ${S.mont ? 'z montażem u klienta' : 'odbiór w zakładzie'}`, 's-dodatki'],
+  ];
+  const esc = (t) => String(t).replace(/[<>&"]/g, (z) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[z]));
+  box.innerHTML = wiersze
+    .map(([e, w, sek]) => `<div><dt>${e}</dt><dd>${esc(w)}</dd><dd class="zmien"><a href="#${sek}" data-sekcja="${sek}">Zmień</a></dd></div>`)
+    .join('');
+  $('#podsumAkcja').innerHTML = !W?.ok || wyslane
+    ? ''
+    : `<button class="btn acc" id="doFormP" style="width:100%;margin-top:12px">${cenaUkryta() ? 'Pokaż cenę i wyślij zapytanie' : 'Wyślij zapytanie'}</button>`;
 }
 
 /*
@@ -423,7 +467,10 @@ function wierszWymiaru(k) {
   return (
     `<div class="dim" id="d-${k}"><div class="dl"><label for="n-${k}">${DIM[k]}</label>` +
     `<span class="num"><input id="n-${k}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off"><i>cm</i></span></div>` +
-    `<input id="r-${k}" data-k="${k}" type="range" step="0.5" aria-label="${DIM[k]}"></div>`
+    `<input id="r-${k}" data-k="${k}" type="range" step="0.5" aria-label="${DIM[k]}">` +
+    // Zakres pod suwakiem — klient widzi od razu, ile wolno, zamiast
+    // zgadywać, dlaczego suwak nie idzie dalej.
+    `<div class="mm" aria-hidden="true"><span id="mn-${k}"></span><span id="mx-${k}"></span></div></div>`
   );
 }
 
@@ -443,6 +490,8 @@ function kontrolki() {
     if (document.activeElement !== n) n.value = String(S[k]).replace('.', ',');
     r.min = l[k][0];
     r.max = l[k][1];
+    $('#mn-' + k).textContent = `min. ${fd(l[k][0])} cm`;
+    $('#mx-' + k).textContent = `maks. ${fd(l[k][1])} cm`;
     r.value = S[k];
     r.style.setProperty('--p', ((S[k] - l[k][0]) / Math.max(0.001, l[k][1] - l[k][0])) * 100 + '%');
   }
@@ -510,7 +559,12 @@ function rysujKamienie() {
     (o) => `<button class="chip" data-odcien="${o.id}" aria-pressed="${String(odcienFiltr === o.id)}">${o.nazwa}</button>`
   ).join('');
 
-  const lista = pelnyKatalog ? wszystkieDekory() : POLECANE.filter((p) => !odcienFiltr || p.odcien === odcienFiltr);
+  const szukaj = $('#szukajWzoru');
+  szukaj.hidden = !pelnyKatalog;
+  const fraza = slug(szukanyWzor);
+  const lista = pelnyKatalog
+    ? wszystkieDekory().filter((p) => !fraza || slug(p.dekor).includes(fraza))
+    : POLECANE.filter((p) => FIRMY.some((f) => f.slug === p.marka) && (!odcienFiltr || p.odcien === odcienFiltr));
   $('#mats').innerHTML = lista
     .map((p) => {
       const f = fakturaDekoru(p.marka, p.dekor, kolorDekoru(p.dekor, p.marka));
@@ -527,17 +581,17 @@ function rysujKamienie() {
       return (
         `<button class="mat" data-dekor="${p.dekor}" data-marka="${p.marka}" data-grubosc="${p.grubosc}" aria-pressed="${String(wybrany)}">` +
         `<span class="dot" style="${tlo}"></span>` +
-        `<span><b>${p.dekor}</b><small>${p.marka === 'keralini' ? 'Keralini' : 'Avant Quartz'}</small></span>${lupa}</button>`
+        `<span><b>${p.dekor}</b><small>${nazwaMarki(p.marka)}</small></span>${lupa}</button>`
       );
     })
-    .join('');
+    .join('') || (pelnyKatalog ? `<p class="info">Nie ma wzoru „${szukanyWzor.replace(/[<>&"]/g, '')}”. Proszę spróbować inną nazwę.</p>` : '');
 
   // Podgląd całej płyty: najechanie myszą, lupka albo przytrzymanie palca.
   for (const kafelek of $('#mats').querySelectorAll('.mat')) {
     podlaczPodglad(kafelek, {
       marka: kafelek.dataset.marka,
       dekor: kafelek.dataset.dekor,
-      nazwaMarki: kafelek.dataset.marka === 'keralini' ? 'Keralini' : 'Avant Quartz',
+      nazwaMarki: nazwaMarki(kafelek.dataset.marka),
     });
   }
 
@@ -683,6 +737,11 @@ const panel = $('#panel');
 
 panel.addEventListener('input', (e) => {
   const t = e.target;
+  if (t.id === 'szukajWzoru') {
+    szukanyWzor = t.value;
+    rysujKamienie();
+    return;
+  }
   const k = t.dataset.k;
   if (!k) return;
   ga.start(S.mode);
@@ -776,6 +835,8 @@ document.addEventListener('click', (e) => {
   } else if (b.id === 'wszystkie') {
     pelnyKatalog = !pelnyKatalog;
     odcienFiltr = null;
+    szukanyWzor = '';
+    $('#szukajWzoru').value = '';
     rysujKamienie();
   } else if (b.id === 'wym') {
     const on = b.getAttribute('aria-pressed') !== 'true';
@@ -797,7 +858,7 @@ document.addEventListener('click', (e) => {
     zapomnijKlienta();
     rysuj();
     rysujFormularz();
-  } else if (b.id === 'doForm' || b.id === 'doFormM') {
+  } else if (b.id === 'doForm' || b.id === 'doFormM' || b.id === 'doFormP') {
     $('#lead').scrollIntoView({ behavior: 'smooth', block: 'start' });
     $('#leadBox').querySelector('input')?.focus({ preventScroll: true });
   }
@@ -831,6 +892,45 @@ try {
   }).observe($('#total'));
 } catch {
   /* bez obserwatora pasek po prostu zostaje */
+}
+
+/*
+ * NAWIGACJA SEKCJI — klik w zakładkę albo „Zmień" w podsumowaniu przewija
+ * do sekcji (przesunięcie pod przyklejone elementy robi CSS: scroll-margin),
+ * a podświetlenie idzie za tym, co klient ma właśnie na ekranie.
+ */
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-sekcja]');
+  if (!a) return;
+  const cel = document.getElementById(a.dataset.sekcja);
+  if (!cel) return;
+  e.preventDefault();
+  cel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+try {
+  const zakladki = [...document.querySelectorAll('#kroki a')];
+  const widoczne = new Map();
+  const obs = new IntersectionObserver(
+    (wpisy) => {
+      for (const w of wpisy) widoczne.set(w.target.id, w.isIntersecting);
+      const aktywna = zakladki.find((z) => widoczne.get(z.dataset.sekcja));
+      zakladki.forEach((z) => z.classList.toggle('on', z === aktywna));
+      // Na telefonie pasek zakładek jest przewijany w bok — aktywna ma być
+      // widoczna. Przewijamy SAM pasek: scrollIntoView ruszałby całą stronę
+      // i przerywał płynny przeskok do sekcji.
+      const pasek = aktywna?.parentElement;
+      if (pasek && pasek.scrollWidth > pasek.clientWidth) {
+        pasek.scrollTo({ left: Math.max(0, aktywna.offsetLeft - 12), behavior: 'smooth' });
+      }
+    },
+    { rootMargin: '-45% 0px -45% 0px' }
+  );
+  for (const z of zakladki) {
+    const sek = document.getElementById(z.dataset.sekcja);
+    if (sek) obs.observe(sek);
+  }
+} catch {
+  /* bez obserwatora zakładki działają, tylko się nie podświetlają */
 }
 
 /* ═════════════════════════════════════════════════════ start */
