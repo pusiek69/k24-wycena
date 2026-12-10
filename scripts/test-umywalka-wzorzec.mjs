@@ -39,12 +39,12 @@ test('podsumowanie nie pokazuje żadnej kwoty', () => {
 
 test('każda zakładka i każde „Zmień" prowadzi do istniejącej sekcji', () => {
   const cele = [...html.matchAll(/data-sekcja="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(cele, ['s-wymiary', 'sinkCard', 's-kamien', 's-dodatki', 's-podsumowanie']);
+  assert.deepEqual(cele, ['s-wymiary', 's-obrzeze', 'sinkCard', 's-kamien', 's-dodatki', 's-podsumowanie']);
   for (const id of cele) assert.match(html, new RegExp(`id="${id}"`), `brak sekcji #${id}`);
   const od = main.indexOf('function rysujPodsumowanie()');
   const blok = main.slice(od, main.indexOf('\n}\n', od));
   const zPodsumowania = [...blok.matchAll(/, '(s-[a-z]+|sinkCard)'\]/g)].map((m) => m[1]);
-  assert.equal(zPodsumowania.length, 5, 'podsumowanie ma mieć pięć wierszy z „Zmień"');
+  assert.ok(zPodsumowania.length >= 6, 'podsumowanie ma mieć wiersz z „Zmień" dla każdej sekcji');
   for (const id of zPodsumowania) assert.ok(cele.includes(id), `„Zmień" prowadzi do nieznanej sekcji ${id}`);
 });
 

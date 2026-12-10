@@ -32,9 +32,19 @@ import {
   grube,
   opisKonfiguracji,
   ranty,
+  iloscNog,
+  miejsceWyzlobienia,
+  opisPersonalizacji,
 } from './model.js';
 
 const grosze = (n) => Math.round(n * 100) / 100;
+
+/**
+ * Stawka ustawiona = liczba ≥ 0. `null` (albo brak) znaczy „Dawid jeszcze
+ * nie podał ceny" — opcja działa, idzie do podsumowania i zgłoszenia, ale
+ * do kwoty automatycznej NIE wchodzi. Żadnej zmyślonej ceny.
+ */
+export const stawkaUstawiona = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;
 const do50 = (n) => Math.round(n / 50) * 50;
 
 /**
@@ -130,9 +140,16 @@ export function wycenUmywalke({ firma, stan, stawki, dataISO, bezAlternatywy } =
     },
     {
       id: 'otwory',
-      nazwa: S.holes === 1 ? 'Otwór w blacie' : 'Otwory w blacie',
+      nazwa: S.holes === 1 ? 'Otwór na kran' : 'Otwory na kran',
       brutto: zeStawki(st.otwor, firma, vat) * S.holes,
       ilosc: S.holes,
+    },
+    {
+      // Dozownik, mydelniczka — ta sama robota co otwór na kran, ta sama stawka.
+      id: 'otworyDod',
+      nazwa: S.oo === 1 ? 'Otwór dodatkowy (dozownik, mydelniczka)' : 'Otwory dodatkowe (dozownik, mydelniczka)',
+      brutto: zeStawki(st.otwor, firma, vat) * (S.oo || 0),
+      ilosc: S.oo || 0,
     },
     {
       id: 'montaz',
@@ -148,6 +165,27 @@ export function wycenUmywalke({ firma, stan, stawki, dataISO, bezAlternatywy } =
       wCenie: true,
     },
   ];
+
+  /*
+   * DODATKI ZE STAWKĄ Z PANELU (10.12.2026). Każdy ma swoją stawkę w panelu
+   * Dawida; dopóki jej nie ma, dodatek ląduje w `indywidualne` — widać go
+   * w podsumowaniu, mailu i zgłoszeniu, ale kwota go nie zawiera.
+   * Materiał nóg liczy się z cennika (formatki), stawka dotyczy roboty.
+   */
+  const indywidualne = [];
+  const dodatek = (id, nazwa, klucz, ilosc) => {
+    if (!ilosc) return;
+    if (stawkaUstawiona(st[klucz])) {
+      pozycje.splice(pozycje.length - 2, 0, { id, nazwa, brutto: zeStawki(st[klucz], firma, vat) * ilosc, ilosc });
+    } else {
+      indywidualne.push({ id, nazwa, ilosc });
+    }
+  };
+  const wieszaki = (S.rails || []).length;
+  dodatek('wieszaki', wieszaki > 1 ? 'Wieszaki na ręczniki we froncie' : 'Wieszak na ręcznik we froncie', 'umywalkaWieszak', wieszaki);
+  const nogi = iloscNog(S);
+  dodatek('nogi', nogi > 1 ? 'Nogi boczne z kamienia — wykonanie i montaż' : 'Noga boczna z kamienia — wykonanie i montaż', 'umywalkaNoga', nogi);
+  dodatek('wyzlobienie', 'Wyżłobienie na pudełko chusteczek', 'umywalkaWyzlobienie', S.chus ? 1 : 0);
 
   const razem = pozycje.reduce((suma, p) => suma + (p.brutto || 0), 0);
 
@@ -192,6 +230,9 @@ export function wycenUmywalke({ firma, stan, stawki, dataISO, bezAlternatywy } =
     razemZaokr: do50(razem),
     tanszaWersja,
     opis: opisKonfiguracji(S),
+    personalizacja: opisPersonalizacji(S),
+    indywidualne,
+    wyzlobienie: miejsceWyzlobienia(S),
     ostrzezenia: material.ostrzezenia || [],
   };
 }
@@ -210,13 +251,20 @@ function udzialy(pozycje, razem) {
  */
 function linieKlienta(pozycje, S, firma) {
   const kwota = (id) => pozycje.find((p) => p.id === id)?.brutto || 0;
-  const wykonanie = kwota('pogrubienie') + kwota('niecka') + kwota('podblatowa') + kwota('otwory');
+  const wykonanie =
+    kwota('pogrubienie') + kwota('niecka') + kwota('podblatowa') + kwota('otwory') + kwota('otworyDod') +
+    kwota('wieszaki') + kwota('nogi') + kwota('wyzlobienie');
 
   const skladniki = [];
   if (grube(S)) skladniki.push('pogrubiona krawędź');
   if (S.mode === 'int') skladniki.push(S.n > 1 ? 'dwa zlewy w kamieniu' : 'zlew w kamieniu');
   if (S.mode === 'under') skladniki.push(S.n > 1 ? 'wycięcia pod umywalki' : 'wycięcie pod umywalkę');
-  if (S.holes > 0) skladniki.push(S.holes === 1 ? 'otwór' : 'otwory');
+  if (S.holes + (S.oo || 0) > 0) skladniki.push(S.holes + (S.oo || 0) === 1 ? 'otwór' : 'otwory');
+  for (const p of pozycje) {
+    if (p.id === 'wieszaki') skladniki.push(p.ilosc > 1 ? 'wieszaki' : 'wieszak');
+    if (p.id === 'nogi') skladniki.push(p.ilosc > 1 ? 'nogi boczne' : 'noga boczna');
+    if (p.id === 'wyzlobienie') skladniki.push('wyżłobienie');
+  }
 
   return [
     {

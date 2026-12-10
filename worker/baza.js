@@ -1047,6 +1047,16 @@ export async function zapiszStawki(env, stawki, dozwolone) {
   let zapisanych = 0;
   for (const [klucz, wartosc] of Object.entries(stawki || {})) {
     if (!dozwolone.includes(klucz)) continue;
+    /*
+     * PUSTE POLE = brak stawki / wartość domyślna (10.12.2026). Do teraz
+     * Number('') dawało 0 i wyczyszczone pole zapisywało stawkę ZERO —
+     * cicho darmową usługę. Teraz wpis znika z bazy, a kalkulator wraca
+     * do wartości z kodu (przy dodatkach umywalki: „wycena indywidualna").
+     */
+    if (wartosc === null || wartosc === undefined || String(wartosc).trim() === '') {
+      await env.BAZA.prepare(`DELETE FROM ustawienia WHERE klucz = ?`).bind(klucz).run();
+      continue;
+    }
     const liczba = Number(wartosc);
     if (!Number.isFinite(liczba) || liczba < 0) continue;
     await env.BAZA.prepare(

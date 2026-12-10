@@ -35,7 +35,38 @@ export const STAN_DOMYSLNY = {
   holes: 1, // otwory w blacie (bateria, dozownik)
   mont: true, // montaż u klienta
   reuse: false, // dno i wstawka z wycinki blatu
+
+  /*
+   * PERSONALIZACJA (zlecenie Dawida, 10.12.2026: „tę całą personalizację,
+   * żeby była bardzo podobna"). Domyślnie NIC nie jest włączone — klient,
+   * który nie chce dodatków, nie musi o nich nawet myśleć.
+   */
+  px: null, // odległość pierwszej umywalki od lewej krawędzi blatu (cm); null = na środku
+  pz: null, // odległość umywalki od przedniej krawędzi (cm); null = na środku głębokości
+  tx: 0, // przesunięcie otworu na kran względem środka umywalki (cm)
+  oo: 0, // otwory opcjonalne: dozownik, mydelniczka (szt.)
+  rails: [], // wieszaki na ręczniki we froncie: [{ d: 40|60|80, x: null|cm od środka blatu }]
+  legL: false, // noga boczna z kamienia — lewa
+  legR: false, // noga boczna z kamienia — prawa
+  hb: 85, // wysokość blatu od podłogi (cm) — potrzebna tylko przy nogach
+  chus: null, // wyżłobienie na pudełko chusteczek: null | 'L' | 'P' (strona umywalki)
 };
+
+/** Długości wieszaka na ręcznik (cm) — S/M/L jak w typowych konfiguratorach. */
+export const DLUGOSCI_WIESZAKA = [40, 60, 80];
+/** Wieszak to szczelina we froncie — potrzebuje listwy co najmniej tej wysokości. */
+export const WIESZAK_MIN_H = 10;
+/** Wyżłobienie na pudełko chusteczek — 15 × 30 cm (szer. × głęb.). */
+export const WYZLOBIENIE = { a: 15, b: 30 };
+/** Ile wieszaków się zmieści i ile w ogóle pozwalamy dodać. */
+export const MAKS_WIESZAKOW = 3;
+
+/** Ile nóg bocznych. */
+export const iloscNog = (S) => (S.legL ? 1 : 0) + (S.legR ? 1 : 0);
+/** Wysokość nogi: od podłogi do spodu blatu (bez widocznej krawędzi). */
+export const wysokoscNogi = (S) => Math.max(20, (Number(S.hb) || 85) - S.H);
+/** Czy front ma listwę, w której da się wyciąć wieszak. */
+export const moznaWieszak = (S) => grube(S) && S.H >= WIESZAK_MIN_H;
 
 /** Grubość płyty w centymetrach (katalog podaje milimetry). */
 export const plytaCm = (S) => Math.max(0.6, (Number(S.grubosc) || 20) / 10);
@@ -193,7 +224,34 @@ export function limity(S) {
     gap: [8, ile > 1 ? Math.max(8, Math.min(60, (S.L - 10 - ile * S.sL) / (ile - 1))) : 60],
     sW: [25, Math.max(25, S.W - 10)],
     ins: [0, Math.max(0, Math.min(10, S.sW - 15))],
+    hb: [60, 100],
   };
+}
+
+/** Szerokość całej grupy umywalek (z odstępami). */
+export function szerokoscGrupy(S) {
+  const n = Math.max(1, S.mode === 'int' ? iloscZlewow(S) : iloscMisek(S));
+  return n * S.sL + (n - 1) * (n > 1 ? S.gap : 0);
+}
+
+/**
+ * Granice POZYCJI umywalki (cm od lewej i od przedniej krawędzi).
+ * Przy nablatowej miska ma swój obrys, więc liczymy tak samo jak przy otworze.
+ */
+export function granicePozycji(S) {
+  const g = szerokoscGrupy(S);
+  const glebokosc = S.mode === 'top' ? Math.min(S.sW, S.W - 10) : S.sW;
+  return {
+    px: [5, Math.max(5, S.L - g - 5)],
+    pz: [5, Math.max(5, S.W - glebokosc - 5)],
+  };
+}
+
+/** Pozycja na środku — to, co dostaje klient, który pozycji nie rusza. */
+export function pozycjaSrodek(S) {
+  const g = szerokoscGrupy(S);
+  const glebokosc = S.mode === 'top' ? Math.min(S.sW, S.W - 10) : S.sW;
+  return { px: (S.L - g) / 2, pz: (S.W - glebokosc) / 2 };
 }
 
 /**
@@ -205,7 +263,9 @@ export function limity(S) {
 export function zacisnij(S) {
   S.n = Math.max(1, Math.min(3, Math.round(Number(S.n) || 1)));
   S.n = Math.min(S.n, maksUmywalek(S));
-  S.holes = Math.max(0, Math.min(3, Math.round(Number(S.holes) || 0)));
+  S.holes = Math.max(0, Math.min(maksOtworowKran(S), Math.round(Number(S.holes) || 0)));
+  S.oo = Math.max(0, Math.min(4, Math.round(Number(S.oo) || 0)));
+  if (!Number.isFinite(Number(S.hb))) S.hb = STAN_DOMYSLNY.hb;
   for (let i = 0; i < 2; i++) {
     const l = limity(S);
     for (const k in l) {
@@ -213,15 +273,70 @@ export function zacisnij(S) {
       S[k] = Math.min(l[k][1], Math.max(l[k][0], Number.isFinite(v) ? v : l[k][0]));
     }
   }
+
+  // Pozycja umywalki: null zostaje „na środku"; liczba wraca w granice.
+  const gp = granicePozycji(S);
+  for (const k of ['px', 'pz']) {
+    if (S[k] === null || S[k] === undefined || S[k] === '') S[k] = null;
+    else {
+      const v = Number(S[k]);
+      S[k] = Number.isFinite(v) ? Math.min(gp[k][1], Math.max(gp[k][0], v)) : null;
+    }
+  }
+  const tMax = Math.max(0, S.sL / 2 - 3);
+  S.tx = Math.min(tMax, Math.max(-tMax, Number(S.tx) || 0));
+
+  // Wieszaki: znane długości, mieszczą się w blacie, pozycja w granicach.
+  S.rails = (Array.isArray(S.rails) ? S.rails : [])
+    .map((r) => ({ d: Number(r?.d), x: r?.x === null || r?.x === undefined || r?.x === '' ? null : Number(r.x) }))
+    .filter((r) => DLUGOSCI_WIESZAKA.includes(r.d) && r.d <= S.L - 10)
+    .slice(0, MAKS_WIESZAKOW)
+    .map((r) => {
+      const m = Math.max(0, S.L / 2 - r.d / 2 - 5);
+      return { d: r.d, x: r.x === null || !Number.isFinite(r.x) ? null : Math.min(m, Math.max(-m, r.x)) };
+    });
+
+  S.legL = !!S.legL;
+  S.legR = !!S.legR;
+  S.chus = S.chus === 'L' || S.chus === 'P' ? S.chus : null;
   return S;
 }
 
-/** Środki zlewów na osi długości (jeden na środku, dwa symetrycznie z mostkiem). */
+/** Otwory na kran: do trzech na umywalkę (bateria, osobne kurki). */
+export const maksOtworowKran = (S) => 3 * Math.max(1, Math.min(3, Math.round(Number(S.n) || 1)));
+
+/**
+ * Środki zlewów na osi długości. Bez ustawionej pozycji — na środku blatu
+ * (jak dotąd); z pozycją `px` grupa zaczyna się tyle cm od lewej krawędzi.
+ */
 export function srodkiZlewow(S) {
   const n = Math.max(1, S.mode === 'int' ? iloscZlewow(S) : iloscMisek(S));
   const g = n > 1 ? S.gap : 0;
   const calosc = n * S.sL + (n - 1) * g;
-  return [...Array(n)].map((_, i) => -calosc / 2 + S.sL / 2 + i * (S.sL + g));
+  const start = S.px === null || S.px === undefined ? -calosc / 2 : -S.L / 2 + Number(S.px);
+  return [...Array(n)].map((_, i) => start + S.sL / 2 + i * (S.sL + g));
+}
+
+/** Środek umywalki w głębokości (oś z, przód = +W/2). */
+export function srodekGlebokosci(S) {
+  if (S.pz === null || S.pz === undefined) return 0;
+  const glebokosc = S.mode === 'top' ? Math.min(S.sW, S.W - 10) : S.sW;
+  return S.W / 2 - Number(S.pz) - glebokosc / 2;
+}
+
+/**
+ * Gdzie stoi wyżłobienie na chusteczki (środek x i z) — po wskazanej
+ * stronie umywalki, pośrodku wolnego pasa. `miesci` mówi, czy w ogóle
+ * jest na nie miejsce; jeśli nie, ustalamy je na pomiarze.
+ */
+export function miejsceWyzlobienia(S) {
+  if (!S.chus) return null;
+  const cs = srodkiZlewow(S);
+  const lewa = cs[0] - S.sL / 2;
+  const prawa = cs[cs.length - 1] + S.sL / 2;
+  const pas = S.chus === 'L' ? lewa + S.L / 2 : S.L / 2 - prawa;
+  const x = S.chus === 'L' ? (-S.L / 2 + lewa) / 2 : (prawa + S.L / 2) / 2;
+  return { x, z: 0, miesci: pas >= WYZLOBIENIE.a + 6 && S.W >= WYZLOBIENIE.b + 6, pas };
 }
 
 /**
@@ -260,6 +375,10 @@ export function formatki(S) {
     lista.push({ k: 'front', n: 'Pogrubienie przód', a: L, b: H, q: 1 });
     if (boki) lista.push({ k: 'side', n: boki > 1 ? 'Pogrubienie boki' : 'Pogrubienie bok', a: W, b: H, q: boki });
   }
+
+  // Noga boczna z kamienia — od podłogi do spodu blatu, na całą głębokość.
+  const nogi = iloscNog(S);
+  if (nogi) lista.push({ k: 'leg', n: nogi > 1 ? 'Nogi boczne' : 'Noga boczna', a: W, b: wysokoscNogi(S), q: nogi });
 
   if (int) {
     lista.push(
@@ -303,10 +422,14 @@ export const m2Blatu = (S) => Math.round(((S.L * S.W) / 1e4) * 1000) / 1000;
 
 /** Rant wokół zlewu: po bokach, z przodu i z tyłu — stąd ostrzeżenia. */
 export function ranty(S) {
-  const dwa = S.n === 2;
-  const bok = (S.L - S.n * S.sL - (dwa ? S.gap : 0)) / 2;
-  const przod = (S.W - S.sW) / 2;
-  return { bok: Math.round(bok * 10) / 10, przod: Math.round(przod * 10) / 10 };
+  const g = szerokoscGrupy(S);
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const lewy = S.px === null || S.px === undefined ? (S.L - g) / 2 : Number(S.px);
+  const przod = S.pz === null || S.pz === undefined ? (S.W - S.sW) / 2 : Number(S.pz);
+  const prawy = S.L - g - lewy;
+  const tyl = S.W - S.sW - przod;
+  // `bok` i `przod` zostają dla starszych miejsc — to NAJWĘŻSZY rant z pary.
+  return { bok: r1(Math.min(lewy, prawy)), przod: r1(Math.min(przod, tyl)), lewy: r1(lewy), prawy: r1(prawy), tyl: r1(tyl), zPrzodu: r1(przod) };
 }
 
 /**
@@ -327,8 +450,9 @@ export function bryly(S) {
   const x1 = L / 2;
   const zf = W / 2;
   const zb = -W / 2;
-  const sz0 = -sW / 2;
-  const sz1 = sW / 2;
+  const zc = zOtworem(S) ? srodekGlebokosci(S) : 0;
+  const sz0 = zc - sW / 2;
+  const sz1 = zc + sW / 2;
   const ty = H - t;
   const up = [0, 22 + H, 0];
 
@@ -408,22 +532,49 @@ export function bryly(S) {
       P.push({
         k: 'bowl',
         obj: 'bowl',
-        p: [c, S.mode === 'under' ? H - t : H, S.mode === 'under' ? 0 : 3],
+        p: [c, S.mode === 'under' ? H - t : H, S.mode === 'under' ? zc : S.pz === null || S.pz === undefined ? 3 : srodekGlebokosci(S)],
         pod: S.mode === 'under',
         ex: up,
       });
     });
   }
 
-  for (let i = 0; i < Math.min(S.holes, Math.max(1, cs.length)); i++) {
-    P.push({
-      k: 'tap',
-      obj: 'tap',
-      // Bateria stoi za miską: przy zlewie w kamieniu i przy podblatowej
-      // na rancie za otworem, przy nablatowej przy tylnej krawędzi.
-      p: [cs[i] ?? 0, H, zOtworem(S) ? (zb + sz0) / 2 : zb + 5],
-      ex: up,
+  // Bateria stoi za miską: przy zlewie w kamieniu i przy podblatowej
+  // na rancie za otworem, przy nablatowej przy tylnej krawędzi.
+  const zKranu = zOtworem(S) ? (zb + sz0) / 2 : zb + 5;
+  const baterii = Math.min(S.holes, Math.max(1, cs.length));
+  for (let i = 0; i < baterii; i++) {
+    P.push({ k: 'tap', obj: 'tap', p: [(cs[i] ?? 0) + (S.tx || 0), H, zKranu], ex: up });
+  }
+  // Pozostałe otwory (kurki, dozownik, mydelniczka) — ciemne kółka w rzędzie
+  // obok baterii; ich miejsce i tak dopinamy na projekcie przed cięciem.
+  const kolka = Math.max(0, S.holes - baterii) + (S.oo || 0);
+  for (let i = 0; i < kolka; i++) {
+    const c = cs[i % cs.length] ?? 0;
+    const strona = i % 2 === 0 ? 1 : -1;
+    const krok = 9 + Math.floor(i / 2) * 7;
+    B('hole', c + (S.tx || 0) + strona * krok - 1.7, c + (S.tx || 0) + strona * krok + 1.7, H - 0.3, H + 0.05, zKranu - 1.7, zKranu + 1.7, up, { dark: 1 });
+  }
+
+  // Wieszaki na ręczniki — szczelina w listwie frontu.
+  if (th) {
+    const rails = S.rails || [];
+    rails.forEach((r, i) => {
+      const xc = r.x === null ? (rails.length > 1 ? -L / 2 + (L * (i + 1)) / (rails.length + 1) : 0) : r.x;
+      const yc = Math.min(4, H / 3);
+      B('rail', xc - r.d / 2, xc + r.d / 2, yc - 1.2, yc + 1.2, zf - Math.min(4, t + 1.5), zf + 0.06, [0, 0, 26], { dark: 1 });
     });
+  }
+
+  // Nogi boczne — od podłogi do spodu blatu.
+  const hn = wysokoscNogi(S);
+  if (S.legL) B('leg', x0, x0 + t, -hn, 0 - e, zb, zf - (th ? t : 0) - e, [-26, 0, 0]);
+  if (S.legR) B('leg', x1 - t, x1, -hn, 0 - e, zb, zf - (th ? t : 0) - e, [26, 0, 0]);
+
+  // Wyżłobienie na pudełko chusteczek — płytkie zagłębienie w blacie.
+  const wz = miejsceWyzlobienia(S);
+  if (wz) {
+    B('recess', wz.x - WYZLOBIENIE.a / 2, wz.x + WYZLOBIENIE.a / 2, H - 0.6, H + 0.05, wz.z - WYZLOBIENIE.b / 2, wz.z + WYZLOBIENIE.b / 2, up, { dark: 1 });
   }
 
   return P;
@@ -452,8 +603,28 @@ export function opisKonfiguracji(S) {
     const boki = iloscBokow(S);
     czesci.push(`krawędź ${fd(S.H)} cm${boki ? ` (przód + ${boki === 2 ? '2 boki' : 'bok'})` : ''}`);
   }
+  czesci.push(...opisPersonalizacji(S));
   czesci.push(S.mont ? 'z montażem' : 'odbiór własny');
   return czesci.join(', ');
+}
+
+/**
+ * Dodatki i ustawienia ponad standard, słowami klienta — jedna lista dla
+ * podsumowania na stronie, maila i zgłoszenia do Dawida.
+ */
+export function opisPersonalizacji(S) {
+  const out = [];
+  if (S.px !== null && S.px !== undefined) out.push(`umywalka ${fd(S.px)} cm od lewej krawędzi`);
+  if (S.pz !== null && S.pz !== undefined) out.push(`${fd(S.pz)} cm od przedniej krawędzi`);
+  if (S.holes) out.push(`otwory na kran: ${S.holes} szt.${S.tx ? ` (przesunięte o ${fd(S.tx)} cm)` : ''}`);
+  if (S.oo) out.push(`otwory dodatkowe: ${S.oo} szt.`);
+  for (const r of S.rails || []) {
+    out.push(`wieszak na ręcznik ${r.d} cm${r.x === null ? ' na środku' : ` ${fd(S.L / 2 + r.x - r.d / 2)} cm od lewej krawędzi`}`);
+  }
+  const nogi = iloscNog(S);
+  if (nogi) out.push(`${nogi > 1 ? 'nogi boczne lewa i prawa' : S.legL ? 'noga boczna lewa' : 'noga boczna prawa'}, blat na ${fd(S.hb)} cm`);
+  if (S.chus) out.push(`wyżłobienie na chusteczki ${WYZLOBIENIE.a} × ${WYZLOBIENIE.b} cm (${S.chus === 'L' ? 'z lewej' : 'z prawej'})`);
+  return out;
 }
 
 /**

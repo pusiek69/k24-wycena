@@ -73,7 +73,7 @@
     <!-- Nawigacja sekcji (wzorzec konfiguratorów, 10.12.2026): jeden rzut oka,
          co jeszcze zostało, i skok do sekcji bez przewijania całej strony. -->
     <nav class="kroki" id="kroki" aria-label="Sekcje konfiguratora">
-      <a href="#s-wymiary" data-sekcja="s-wymiary">Wymiary</a><a href="#sinkCard" data-sekcja="sinkCard">Umywalka</a><a href="#s-kamien" data-sekcja="s-kamien">Kamień</a><a href="#s-dodatki" data-sekcja="s-dodatki">Dodatki</a><a href="#s-podsumowanie" data-sekcja="s-podsumowanie">Podsumowanie</a>
+      <a href="#s-wymiary" data-sekcja="s-wymiary">Wymiary</a><a href="#s-obrzeze" data-sekcja="s-obrzeze">Obrzeże</a><a href="#sinkCard" data-sekcja="sinkCard">Umywalka</a><a href="#s-kamien" data-sekcja="s-kamien">Kamień</a><a href="#s-dodatki" data-sekcja="s-dodatki">Dodatki</a><a href="#s-podsumowanie" data-sekcja="s-podsumowanie">Podsumowanie</a>
     </nav>
 
     <div class="card sekcja" id="s-wymiary">
@@ -86,16 +86,54 @@
       <p class="info">Nie zna Pan/Pani dokładnych wymiarów? Wystarczą przybliżone — przy montażu i tak mierzymy sami, zanim cokolwiek wytniemy.</p>
       <div id="dimsTop" style="margin-top:8px"></div>
       <div id="polowka" aria-live="polite"></div>
-      <div class="lbl">Pogrubienie boków</div>
-      <div class="chips"><button class="chip" data-side="left" aria-pressed="true">Lewy bok</button><button class="chip" data-side="right" aria-pressed="true">Prawy bok</button></div>
-      <p class="info">Wyłącz bok, gdy blat wchodzi we wnękę między ściany.</p>
       <div id="warnTop" aria-live="polite"></div>
+    </div>
+
+    <!-- OBRZEŻE (10.12.2026): krawędź albo listwa, wysokość standardowa
+         albo własna, krótkie boki osobno. -->
+    <div class="card sekcja" id="s-obrzeze">
+      <h3>Obrzeże</h3>
+      <div class="opcje-obrz" role="group" aria-label="Krawędź albo listwa">
+        <button class="karta-opcji" data-obrz="krawedz" aria-pressed="false">
+          <svg viewBox="0 0 120 44" aria-hidden="true"><path d="M6 20 L84 8 L114 18 L36 32 Z" fill="none"/><path d="M6 20 L6 23 L36 35 L114 21 L114 18" fill="none"/><path d="M36 32 L36 35" fill="none"/></svg>
+          <b>Krawędź</b><small>sama płyta, bez listwy</small>
+        </button>
+        <button class="karta-opcji" data-obrz="listwa" aria-pressed="true">
+          <svg viewBox="0 0 120 44" aria-hidden="true"><path d="M6 12 L84 2 L114 10 L36 22 Z" fill="none"/><path d="M6 12 L6 30 L36 42 L36 22" fill="none"/><path d="M36 42 L114 28 L114 10" fill="none"/></svg>
+          <b>Listwa</b><small>pogrubiony front</small>
+        </button>
+      </div>
+      <div id="obrzNota" aria-live="polite"></div>
+      <div id="wysBlok">
+        <div class="lbl">Wysokość listwy</div>
+        <div class="chips" id="wysokosci"></div>
+        <div id="dimsH"></div>
+      </div>
+      <div id="bokiBlok">
+        <div class="lbl">Krótkie boki</div>
+        <div class="chips"><button class="chip" data-side="left" aria-pressed="true">Lewy bok</button><button class="chip" data-side="right" aria-pressed="true">Prawy bok</button></div>
+        <p class="info">Wyłącz bok, gdy blat wchodzi we wnękę między ściany.</p>
+      </div>
     </div>
 
     <div class="card sekcja" id="sinkCard">
       <h3 id="sinkTytul">Zlew</h3>
       <div class="seg trzy" id="nsink" role="group" aria-label="Liczba umywalek" style="margin-bottom:6px"></div>
-      <div id="dimsSink"></div>
+      <div class="seg trzy podzakladki" id="sinkTabs" role="tablist" aria-label="Ustawienia umywalki">
+        <button role="tab" data-sinktab="wym" aria-selected="true">Wymiar</button><button role="tab" data-sinktab="poz" aria-selected="false">Pozycja</button><button role="tab" data-sinktab="kran" aria-selected="false">Otwory na kran</button>
+      </div>
+      <div data-panel="wym"><div id="dimsSink"></div></div>
+      <div data-panel="poz" hidden>
+        <div id="pozycje"></div>
+        <p class="info">Bez zmian umywalka stoi na środku blatu.</p>
+      </div>
+      <div data-panel="kran" hidden>
+        <div class="dl" style="min-height:48px">
+          <span>Otwory na kran<small style="display:block;color:var(--mute);font-size:13px" id="holeHint">bateria</small></span>
+          <span class="step"><button id="hm" aria-label="Mniej otworów">−</button><output id="hn">1</output><button id="hp" aria-label="Więcej otworów">+</button></span>
+        </div>
+        <div id="kranPoz"></div>
+      </div>
       <p class="info" id="sinkInfo"></p>
     </div>
 
@@ -112,10 +150,8 @@
 
     <div class="card sekcja" id="s-dodatki">
       <h3>Dodatki</h3>
-      <div class="dl" style="min-height:48px">
-        <span>Otwory w blacie<small style="display:block;color:var(--mute);font-size:13px" id="holeHint">bateria, dozownik</small></span>
-        <span class="step"><button id="hm" aria-label="Mniej otworów">−</button><output id="hn">1</output><button id="hp" aria-label="Więcej otworów">+</button></span>
-      </div>
+      <p class="info" style="margin-top:0">Wszystko opcjonalne — bez zaznaczenia nic się nie dolicza.</p>
+      <div id="dodatki"></div>
       <label class="sw"><span>Montaż u klienta<small>bez montażu: odbiór w zakładzie, VAT 23%</small></span><input type="checkbox" id="mont"></label>
       <label class="sw" id="reuseRow"><span>Dno i wstawka z wycinki blatu<small>wycinka z otworu idzie na płytę spadkową — taniej</small></span><input type="checkbox" id="reuse"></label>
     </div>

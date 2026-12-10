@@ -404,6 +404,56 @@ tfoot tr:last-child td { color: var(--mute); font-weight: 500; font-size: 14px; 
   color: var(--acc-hi); font-size: 14px; font-weight: 600; text-decoration: none;
 }
 
+/* ─────────── personalizacja (10.12.2026) ─────────── */
+
+/* Obrzeże: dwie karty z rysunkiem — krawędź albo listwa. */
+.opcje-obrz { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.karta-opcji {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+  padding: 10px 12px; min-height: 96px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--soft); color: var(--ink); font: inherit; cursor: pointer;
+}
+.karta-opcji svg { width: 100%; max-width: 120px; height: 40px; stroke: var(--mute); stroke-width: 1.4; fill: none; margin-bottom: 4px; }
+.karta-opcji b { font-size: 15px; }
+.karta-opcji small { color: var(--mute); font-size: 13px; }
+.karta-opcji[aria-pressed='true'] { border-color: var(--acc); background: rgba(201, 168, 106, 0.12); }
+.karta-opcji[aria-pressed='true'] svg { stroke: var(--acc-hi); }
+.karta-opcji:disabled { opacity: 0.45; cursor: not-allowed; }
+.nota-zal { color: var(--acc-hi); }
+
+/* Podzakładki umywalki: Wymiar / Pozycja / Otwory na kran. */
+.podzakladki { margin: 6px 0 8px; }
+.podzakladki button[aria-selected='true'] { border-color: var(--acc); background: rgba(201, 168, 106, 0.14); color: var(--acc-hi); }
+
+/* „Na środek" między min. i maks. pod suwakiem pozycji. */
+.mm .na-srodek {
+  font: inherit; font-size: 12px; color: var(--acc-hi); background: none; border: 1px solid var(--line);
+  border-radius: 8px; padding: 4px 10px; min-height: 30px; cursor: pointer;
+}
+.mm .na-srodek[aria-pressed='true'] { border-color: var(--acc); }
+.mm { align-items: center; }
+
+/* Karty dodatków. */
+.opcja { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0 0 8px; background: var(--soft); }
+.opcja.on { border-color: var(--acc); }
+.opcja-gl { display: flex; align-items: center; gap: 10px; }
+.opcja .rys { flex: 0 0 56px; }
+.opcja .rys svg { width: 56px; height: 38px; stroke: var(--mute); stroke-width: 1.3; fill: none; }
+.opcja.on .rys svg { stroke: var(--acc-hi); }
+.opcja-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.opcja-tx b { font-size: 15px; }
+.opcja-tx small { color: var(--mute); font-size: 13px; }
+.opcja-tx .indyw { font-style: normal; font-size: 12px; color: var(--acc-hi); margin-top: 2px; }
+.przelacz {
+  flex: 0 0 auto; min-height: 44px; min-width: 84px; padding: 0 14px; border-radius: 10px;
+  border: 1px solid var(--line-hi, var(--line)); background: transparent; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer;
+}
+.przelacz[aria-pressed='true'] { border-color: var(--acc); background: rgba(201, 168, 106, 0.16); color: var(--acc-hi); }
+.opcja-tresc { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.wieszak { padding: 6px 0 10px; border-bottom: 1px dashed var(--line); margin-bottom: 8px; }
+.wieszak .usun { font: inherit; font-size: 13px; color: var(--mute); background: none; border: none; min-height: 36px; cursor: pointer; text-decoration: underline; }
+.dodaj-kolejny { width: 100%; }
+
 @media (max-width: 960px) {
   .app { grid-template-columns: minmax(0, 1fr); }
   /*

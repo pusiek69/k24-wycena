@@ -19,7 +19,7 @@
  *
  * Układ: x = długość, y = w górę, z = głębokość (przód = +z). Centymetry.
  */
-import { bryly, srodkiZlewow, obrysMisy, promienObrysu, PROFIL_MISY } from './model.js';
+import { bryly, srodkiZlewow, obrysMisy, promienObrysu, PROFIL_MISY, iloscNog, wysokoscNogi } from './model.js';
 
 /** Czy to sprzęt, na którym trzeba oszczędzać. */
 function slabySprzet() {
@@ -321,6 +321,9 @@ export async function uruchomPodglad({ scena, etykiety, stan, wyglad }) {
 
     meshes = [];
     cur = kamien(wyglad());
+    // Z nogami bocznymi podłoga schodzi tam, gdzie naprawdę jest — pod nogi;
+    // bez nich zostaje jak dotąd, kawałek pod bryłą.
+    podloga.position.y = iloscNog(S) ? -wysokoscNogi(S) - 0.1 : -24;
     const idx = {};
     lista.forEach((r) => (idx[r.k] = r.i));
 
@@ -435,7 +438,7 @@ export async function uruchomPodglad({ scena, etykiety, stan, wyglad }) {
     const e = ease(exT);
     const { L, W, H } = S;
     const b = new T.Box3(
-      v3([-L / 2 - 16, -1, -W / 2 - 3]),
+      v3([-L / 2 - 16, iloscNog(S) ? -wysokoscNogi(S) : -1, -W / 2 - 3]),
       v3([L / 2 + 16, H + (S.holes ? (S.mode === 'top' ? 26 : 19) : S.mode === 'top' ? 14 : 2), W / 2 + 16])
     );
     if (e > 0) {

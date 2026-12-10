@@ -174,6 +174,35 @@ export const PARAMETRY = [
   },
 
   /*
+   * PERSONALIZACJA UMYWALKI (10.12.2026). Domyślnie BEZ STAWKI (`null`):
+   * opcja działa na stronie i idzie do zgłoszenia z dopiskiem „wycena
+   * indywidualna", ale do kwoty automatycznej nie wchodzi, dopóki Dawid
+   * nie wpisze ceny tutaj. Puste pole w panelu = znowu bez stawki.
+   * Otwory dodatkowe (dozownik) liczą się stawką `otwor` — to ta sama robota.
+   */
+  {
+    klucz: 'umywalkaWieszak',
+    label: 'Umywalka — wieszak na ręcznik we froncie',
+    jednostka: 'zł/szt.',
+    domyslnie: null,
+    opis: 'Szczelina w listwie frontu (40, 60 albo 80 cm). Puste = wycena indywidualna.',
+  },
+  {
+    klucz: 'umywalkaNoga',
+    label: 'Umywalka — noga boczna z kamienia (robocizna)',
+    jednostka: 'zł/szt.',
+    domyslnie: null,
+    opis: 'Wykonanie i montaż jednej nogi; kamień na nogę liczy się z cennika. Puste = wycena indywidualna.',
+  },
+  {
+    klucz: 'umywalkaWyzlobienie',
+    label: 'Umywalka — wyżłobienie na pudełko chusteczek',
+    jednostka: 'zł/szt.',
+    domyslnie: null,
+    opis: 'Zagłębienie 15 × 30 cm w blacie. Puste = wycena indywidualna.',
+  },
+
+  /*
    * Poniższe dwa NIE są cenami — to parametry cięcia używane przez rozrys
    * płyt (app/rozrys.js). Trzymamy je w tym samym miejscu, bo to ta sama
    * szuflada „ustawienia zakładu", którą Dawid otwiera w panelu.
@@ -198,6 +227,9 @@ export const PARAMETRY = [
 ];
 
 export const DOMYSLNE = Object.fromEntries(PARAMETRY.map((p) => [p.klucz, p.domyslnie]));
+
+/** Stawki, które mogą zostać BEZ wartości (null = wycena indywidualna). */
+export const BEZ_STAWKI_DOZWOLONE = PARAMETRY.filter((p) => p.domyslnie === null).map((p) => p.klucz);
 
 /** Wartości z bazy + uzupełnienie domyślnymi. Odrzuca śmieci i liczby ujemne. */
 export function scalUstawienia(zBazy) {

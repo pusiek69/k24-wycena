@@ -135,7 +135,7 @@ export const GRUPY_STAWEK = [
   {
     id: 'umywalki',
     tytul: 'Umywalki',
-    klucze: ['umywalkaPogrubienieMb', 'umywalkaNiecka'],
+    klucze: ['umywalkaPogrubienieMb', 'umywalkaNiecka', 'umywalkaWieszak', 'umywalkaNoga', 'umywalkaWyzlobienie'],
   },
   {
     id: 'rozkroj',
@@ -2049,6 +2049,18 @@ function slowaStawki(s){
 
 function stawkaHtml(s){
   var v = (STAWKI_WART[s.klucz] !== undefined) ? STAWKI_WART[s.klucz] : s.domyslnie;
+  /*
+   * Stawka BEZ WARTOSCI (10.12.2026, personalizacja umywalki): puste pole
+   * = opcja idzie do klienta jako „wycena indywidualna” i nie wchodzi
+   * do kwoty. Wpisanie liczby wlacza ja do wyceny automatycznej.
+   */
+  if (v === null || v === undefined) {
+    return '<label class="stawka przykladowa">' + esc(s.label) +
+      '<span class="mini"> \u2014 ' + esc(s.jednostka) + (s.opis ? ' \u00b7 ' + esc(s.opis) : '') + '</span>' +
+      '<input type="number" step="' + (s.krok || 1) + '" min="0" data-stawka="' + s.klucz + '" value="" placeholder="brak stawki">' +
+      '<span class="mini przykladowa-slowo">brak stawki \u2014 klient widzi \u201ewycena indywidualna\u201d</span>' +
+      '</label>';
+  }
   var domyslna = Number(v) === Number(s.domyslnie);
   /*
    * Przeliczenie pod polem (16.09.2026). W polu stoi kwota BRUTTO PRZY 23%,

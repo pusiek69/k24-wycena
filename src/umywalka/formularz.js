@@ -201,7 +201,7 @@ export function formularzUmywalki({ wycena, link, poWyslaniu, wizualizacja }) {
       // i inny szablon maila do klienta. Lead blatu nie ma tego pola
       // i idzie dokładnie tą samą drogą co dotąd.
       produkt: 'umywalka',
-      quote: wycena.opis,
+      quote: opisDoZgloszenia(wycena),
       kwota: Math.round(wycena.razemZaokr || 0),
       szczegoly: szczegolyUmywalki(wycena, link),
       zrodlo: zrodloLeada(),
@@ -232,7 +232,7 @@ export function formularzUmywalki({ wycena, link, poWyslaniu, wizualizacja }) {
       try {
         // Ścieżka awaryjna (formularz Netlify) nie uniesie obrazka —
         // ważne, żeby nie zgubić kontaktu, wizualizację klient ma na ekranie.
-        await wyslijLeadZapasowo({ ...zgloszenie, wizualizacja: undefined, uwagi: 'Umywalka z kamienia — ' + wycena.opis });
+        await wyslijLeadZapasowo({ ...zgloszenie, wizualizacja: undefined, uwagi: 'Umywalka z kamienia — ' + opisDoZgloszenia(wycena) });
         zapamietajKlienta(dane);
         ga.lead(wycena.razemZaokr, wycena.pak?.polowka);
         poWyslaniu({ ...dane, mailWyslany: false, obraz });
@@ -304,6 +304,16 @@ export function potwierdzenieWyslania({ telefonZgoda, phone, mailWyslany }) {
 }
 
 /**
+ * Opis do zgłoszenia i maila klienta: konfiguracja + dodatki, których cena
+ * jeszcze nie jest ustawiona w panelu (wycena indywidualna). Kwota w mailu
+ * ich nie zawiera — dlatego mówimy to wprost obok niej.
+ */
+export function opisDoZgloszenia(w) {
+  const indyw = (w.indywidualne || []).map((x) => x.nazwa.toLowerCase());
+  return indyw.length ? `${w.opis}. Do wyceny indywidualnej (poza kwotą): ${indyw.join(', ')}` : w.opis;
+}
+
+/**
  * Pełne rozbicie dla Dawida — to, czego klient NIE widzi.
  *
  * Z tego Dawid robi ofertę: wie, co się wycina, ile płyty schodzi, czy
@@ -349,6 +359,23 @@ export function szczegolyUmywalki(w, link) {
     zWycinki: !!S.reuse,
     boki: { lewy: !!S.left, prawy: !!S.right },
     otwory: S.holes,
+    /*
+     * PERSONALIZACJA (10.12.2026) — pełny schemat do warsztatu: pozycja
+     * umywalki, otwory, wieszaki, nogi, wyżłobienie. `null` przy pozycji =
+     * na środku.
+     */
+    personalizacja: {
+      obrzeze: S.H > Number(S.grubosc) / 10 + 0.01 ? `listwa ${S.H} cm` : 'krawędź (sama płyta)',
+      pozycjaOdLewej: S.px,
+      pozycjaOdPrzodu: S.pz,
+      kranPrzesuniecie: S.tx || 0,
+      otworyDodatkowe: S.oo || 0,
+      wieszaki: (S.rails || []).map((r) => ({ dl: r.d, odLewej: r.x === null ? null : Math.round((S.L / 2 + r.x - r.d / 2) * 10) / 10 })),
+      nogi: { lewa: !!S.legL, prawa: !!S.legR, wysokoscBlatu: S.legL || S.legR ? S.hb : null },
+      wyzlobienie: S.chus ? (S.chus === 'L' ? 'z lewej' : 'z prawej') : null,
+      opis: w.personalizacja || [],
+    },
+    wycenaIndywidualna: (w.indywidualne || []).map((x) => ({ nazwa: x.nazwa, ilosc: x.ilosc })),
     mb: w.mb,
     mbKrawedzi: w.mb,
     ranty: w.ranty,
@@ -382,7 +409,13 @@ export function szczegolyUmywalki(w, link) {
     odbiorWlasny: !w.stan.mont,
     pomieszczenie: 'lazienka',
     konfiguracja: link || '',
-    ostrzezenia: w.ostrzezenia || [],
+    ostrzezenia: [
+      ...(w.ostrzezenia || []),
+      ...((w.personalizacja || []).length ? ['Personalizacja: ' + w.personalizacja.join('; ')] : []),
+      ...((w.indywidualne || []).length
+        ? ['WYCENA INDYWIDUALNA (brak stawki w panelu, poza kwotą): ' + w.indywidualne.map((x) => `${x.nazwa} × ${x.ilosc}`).join(', ')]
+        : []),
+    ],
   };
 }
 

@@ -40,8 +40,20 @@ import {
   iloscBokow,
   ranty,
   plytaCm,
+  grube,
+  granicePozycji,
+  pozycjaSrodek,
+  maksOtworowKran,
+  moznaWieszak,
+  miejsceWyzlobienia,
+  opisPersonalizacji,
+  iloscNog,
+  DLUGOSCI_WIESZAKA,
+  WIESZAK_MIN_H,
+  MAKS_WIESZAKOW,
+  WYZLOBIENIE,
 } from './model.js';
-import { wycenUmywalke } from './wycena-umywalki.js';
+import { wycenUmywalke, stawkaUstawiona } from './wycena-umywalki.js';
 import { znacznikPolowki, podpowiedzPolowki, ostrzezeniaWykonawcze } from './podpowiedzi.js';
 import { POLECANE, ODCIENIE, fakturaDekoru, probkaDekoru } from './dekory-polecane.js';
 import { plikWzoru } from '../generated/wzory-dekorow.js';
@@ -89,11 +101,12 @@ const liczba = (s) => parseFloat(String(s).replace(',', '.').replace(/\s/g, ''))
 const DIM = {
   L: 'Długość blatu',
   W: 'Głębokość blatu',
-  H: 'Grubość z pogrubieniem',
+  H: 'Wysokość listwy',
   sL: 'Szerokość zlewu',
   gap: 'Mostek między zlewami',
   sW: 'Głębokość zlewu (od przodu)',
   ins: 'Wstawka',
+  hb: 'Wysokość blatu od podłogi',
 };
 const PRESETY = [
   [80, 46],
@@ -111,6 +124,10 @@ const KOLORY_POZYCJI = {
   pogrubienie: 'var(--acc)',
   niecka: '#8a7244',
   otwory: '#6b6257',
+  otworyDod: '#6b6257',
+  wieszaki: '#9c8a66',
+  nogi: '#7d6c4e',
+  wyzlobienie: '#5d554a',
   montaz: '#b6ad9d',
 };
 
@@ -124,6 +141,12 @@ let pelnyKatalog = false;
 let szukanyWzor = '';
 let wyslane = null;
 let przypiete = null;
+let zakladkaZlewu = 'wym';
+let wlasnaWysokosc = false;
+let notaZaleznosci = ''; // jednorazowa informacja, gdy jedna opcja zmieniła drugą
+
+/** Standardowe wysokości listwy — zlew w kamieniu potrzebuje głębokości. */
+const wysokosciStd = () => (S.mode === 'int' ? [15, 20, 25] : [10, 15, 20]);
 
 const firma = () => FIRMY.find((f) => f.slug === S.marka) || FIRMY[0];
 
@@ -163,6 +186,29 @@ function czytajURL() {
   if (p.get('left')) S.left = p.get('left') === '1';
   if (p.get('right')) S.right = p.get('right') === '1';
 
+  // Personalizacja (10.12.2026) — każdy parametr opcjonalny w adresie.
+  for (const k of ['px', 'pz']) {
+    const v = liczba(p.get(k));
+    if (Number.isFinite(v)) S[k] = v;
+  }
+  for (const k of ['tx', 'oo', 'hb']) {
+    const v = liczba(p.get(k));
+    if (Number.isFinite(v)) S[k] = v;
+  }
+  if (p.get('legL')) S.legL = p.get('legL') === '1';
+  if (p.get('legR')) S.legR = p.get('legR') === '1';
+  if (p.get('chus') === 'L' || p.get('chus') === 'P') S.chus = p.get('chus');
+  // Wieszaki: „60.40@25" = 60 cm na środku i 40 cm 25 cm od lewej krawędzi.
+  if (p.get('rails')) {
+    S.rails = p
+      .get('rails')
+      .split('.')
+      .map((t) => {
+        const [d, x] = t.split('@');
+        return { d: Number(d), x: x === undefined ? null : Number(d) / 2 - S.L / 2 + liczba(x) };
+      });
+  }
+
   const d = (p.get('d') || '').split(':');
   if (d.length === 3) {
     const f = FIRMY.find((x) => x.slug === d[0]);
@@ -193,13 +239,44 @@ function zapiszURL() {
     right: S.right ? '1' : '0',
     d: `${S.marka}:${slug(S.dekor)}:${S.grubosc}`,
   });
+  if (S.px !== null) p.set('px', String(S.px));
+  if (S.pz !== null) p.set('pz', String(S.pz));
+  if (S.tx) p.set('tx', String(S.tx));
+  if (S.oo) p.set('oo', String(S.oo));
+  if (S.rails.length) {
+    p.set('rails', S.rails.map((r) => (r.x === null ? String(r.d) : `${r.d}@${odLewejWieszaka(r)}`)).join('.'));
+  }
+  if (S.legL) p.set('legL', '1');
+  if (S.legR) p.set('legR', '1');
+  if (iloscNog(S)) p.set('hb', String(S.hb));
+  if (S.chus) p.set('chus', S.chus);
   history.replaceState(null, '', `${location.pathname}?${p}`);
 }
 
 /* ═════════════════════════════════════════════════════ przeliczanie */
 
+/** Wieszak: odległość jego lewego końca od lewej krawędzi blatu (cm). */
+const odLewejWieszaka = (r) => Math.round((S.L / 2 + (r.x ?? 0) - r.d / 2) * 2) / 2;
+
+/*
+ * ZALEŻNOŚCI MIĘDZY OPCJAMI — rozwiązywane SAMODZIELNIE, z krótką notką,
+ * zamiast okna, które blokuje stronę i każe klientowi coś poprawiać.
+ *   • wieszak to szczelina w listwie: bez listwy (albo przy zbyt niskiej)
+ *     wieszaki znikają,
+ *   • noga boczna zamyka swoją stronę — pogrubienie tego boku wyłączamy.
+ */
+function pilnujZaleznosci() {
+  if (S.rails.length && !moznaWieszak(S)) {
+    S.rails = [];
+    notaZaleznosci = `Wieszaki zdjęte — potrzebują listwy z przodu o wysokości co najmniej ${WIESZAK_MIN_H} cm.`;
+  }
+  if (S.legL && S.left) S.left = false;
+  if (S.legR && S.right) S.right = false;
+}
+
 function przelicz(przebuduj = true) {
   zacisnij(S);
+  pilnujZaleznosci();
   FORMATKI = formatki(S);
   W = wycenUmywalke({ firma: firma(), stan: S, stawki });
   zapiszURL();
@@ -235,13 +312,29 @@ function rysujPodsumowanie() {
       : `${S.n} ${S.n === 1 ? 'umywalka' : 'umywalki'}`;
   const wyciecie = S.mode === 'top' ? '' : ` · ${S.mode === 'int' ? 'zlew' : 'otwór'} ${fd(S.sL)} × ${fd(S.sW)} cm`;
   const boki = S.left && S.right ? 'oba boki' : S.left ? 'lewy bok' : S.right ? 'prawy bok' : 'bez boków';
+  const pozycja =
+    S.px === null && S.pz === null
+      ? 'na środku'
+      : `${fd(ranty(S).lewy)} cm od lewej, ${fd(ranty(S).zPrzodu)} cm od przodu`;
+  const kran = S.holes ? `otwory na kran: ${S.holes}` : 'bez otworu na kran';
+  const dodatki = [
+    ...(S.rails.length ? [S.rails.map((r) => `wieszak ${r.d} cm`).join(', ')] : []),
+    ...(iloscNog(S) ? [iloscNog(S) > 1 ? 'nogi boczne' : S.legL ? 'noga lewa' : 'noga prawa'] : []),
+    ...(S.oo ? [`otwory dodatkowe: ${S.oo}`] : []),
+    ...(S.chus ? ['wyżłobienie na chusteczki'] : []),
+    S.mont ? 'z montażem u klienta' : 'odbiór w zakładzie',
+  ];
   const wiersze = [
     ['Rodzaj', rodzaj, 's-wymiary'],
-    ['Blat', `${fd(S.L)} × ${fd(S.W)} cm, krawędź ${fd(S.H)} cm (${boki})`, 's-wymiary'],
-    ['Umywalka', ile + wyciecie, 'sinkCard'],
+    ['Blat', `${fd(S.L)} × ${fd(S.W)} cm`, 's-wymiary'],
+    ['Obrzeże', grube(S) ? `listwa ${fd(S.H)} cm (${boki})` : 'krawędź — sama płyta', 's-obrzeze'],
+    ['Umywalka', `${ile}${wyciecie} · ${pozycja} · ${kran}`, 'sinkCard'],
     ['Kamień', `${nazwaMarki(S.marka)} · ${S.dekor}, płyta ${fd(Number(S.grubosc) / 10)} cm`, 's-kamien'],
-    ['Dodatki', `otwory: ${S.holes} · ${S.mont ? 'z montażem u klienta' : 'odbiór w zakładzie'}`, 's-dodatki'],
+    ['Dodatki', dodatki.join(' · '), 's-dodatki'],
   ];
+  if (W?.ok && W.indywidualne.length) {
+    wiersze.push(['Wycena indywidualna', W.indywidualne.map((x) => x.nazwa.toLowerCase()).join(', ') + ' — doliczymy po ustaleniu szczegółów', 's-dodatki']);
+  }
   const esc = (t) => String(t).replace(/[<>&"]/g, (z) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[z]));
   box.innerHTML = wiersze
     .map(([e, w, sek]) => `<div><dt>${e}</dt><dd>${esc(w)}</dd><dd class="zmien"><a href="#${sek}" data-sekcja="${sek}">Zmień</a></dd></div>`)
@@ -304,6 +397,9 @@ function rysujCene() {
     `<div class="legend">${udzialy
       .map((u) => `<span><i class="key" style="background:${KOLORY_POZYCJI[u.id] || 'var(--mute)'}"></i>${krotko(u.id)} ${Math.round(u.procent)}%</span>`)
       .join('')}</div>` +
+    (W.indywidualne.length
+      ? `<p class="info">+ wycena indywidualna: ${W.indywidualne.map((x) => x.nazwa.toLowerCase()).join(', ')}.</p>`
+      : '') +
     // Powitanie dla kogoś, kto zostawił kontakt wcześniej — razem z wyjściem
     // z pamięci, bo telefon bywa wspólny i nie zawsze patrzy ta sama osoba.
     (!wyslane && znanyKlient()
@@ -324,7 +420,18 @@ function rysujCene() {
 }
 
 const krotko = (id) =>
-  ({ material: 'Kamień', pogrubienie: 'Krawędź', niecka: 'Zlew', otwory: 'Otwory', montaz: 'Montaż' })[id] || id;
+  ({
+    material: 'Kamień',
+    pogrubienie: 'Krawędź',
+    niecka: 'Zlew',
+    podblatowa: 'Wycięcie',
+    otwory: 'Otwory',
+    otworyDod: 'Otwory dod.',
+    wieszaki: 'Wieszaki',
+    nogi: 'Nogi',
+    wyzlobienie: 'Wyżłobienie',
+    montaz: 'Montaż',
+  })[id] || id;
 
 function rysujFormatki() {
   $('#cut').innerHTML = FORMATKI.map(
@@ -374,6 +481,14 @@ function rysujRozbicie() {
           `<span class="v">${p.wCenie ? 'w cenie' : zl(p.brutto)}</span></div>`
       )
       .join('') +
+    W.indywidualne
+      .map(
+        (x) =>
+          `<div class="bi"><i class="key" style="background:var(--line)"></i>` +
+          `<div><b>${x.nazwa}</b><small>${x.ilosc} szt. · cenę podamy po ustaleniu szczegółów</small></div>` +
+          `<span class="v">wycena indywidualna</span></div>`
+      )
+      .join('') +
     `<div class="bi tot"><span></span><div><b>Razem brutto</b>` +
     `<small>w tym VAT ${Math.round(W.stawkaVat * 100)}%: ${zl(W.razem - W.razemNetto)} · netto ${zl(W.razemNetto)}</small></div>` +
     `<span class="v">${zl(W.razemZaokr)}</span></div>`;
@@ -387,7 +502,8 @@ function opisPozycji(p) {
   if (p.id === 'material') return `${opisPlyty(W)} · ${f2(W.m2Platne)} m²`;
   if (p.id === 'pogrubienie') return `cięcie pod kątem, klejenie i poler: ${f2(p.ilosc)} m krawędzi`;
   if (p.id === 'niecka') return p.ilosc > 1 ? 'dwa zlewy: ścianki, spadek, poler wnętrza' : 'ścianki, dno ze spadkiem, poler wnętrza';
-  if (p.id === 'otwory') return `${p.ilosc} szt.`;
+  if (p.id === 'otwory' || p.id === 'otworyDod' || p.id === 'wieszaki' || p.id === 'nogi') return `${p.ilosc} szt.`;
+  if (p.id === 'wyzlobienie') return `${WYZLOBIENIE.a} × ${WYZLOBIENIE.b} cm`;
   if (p.id === 'montaz') return 'dojazd, wniesienie, poziomowanie, silikonowanie';
   if (p.id === 'projekt') return 'projekt do zatwierdzenia i pomiar przed wykonaniem';
   return '';
@@ -412,15 +528,17 @@ function rysujOdczyt() {
 
 function rysujOstrzezenia() {
   const r = ranty(S);
+  // Przy przesuniętej umywalce ranty po bokach (i z przodu/z tyłu) są różne.
+  const boki = r.lewy === r.prawy ? `${fd(r.bok)} cm po bokach` : `${fd(r.lewy)} cm z lewej, ${fd(r.prawy)} cm z prawej`;
+  const przodTyl = r.zPrzodu === r.tyl ? `${fd(r.przod)} cm z przodu i z tyłu` : `${fd(r.zPrzodu)} cm z przodu, ${fd(r.tyl)} cm z tyłu`;
   if (zOtworem(S)) {
     $('#sinkInfo').textContent =
       S.mode === 'under'
         ? `Otwór ${fd(S.sL)} × ${fd(S.sW)} cm z wypolerowaną krawędzią. ` +
-          `Rant: ${fd(r.bok)} cm po bokach${S.n > 1 ? `, ${fd(S.gap)} cm między otworami` : ''}, ` +
-          `${fd(r.przod)} cm z przodu i z tyłu.`
+          `Rant: ${boki}${S.n > 1 ? `, ${fd(S.gap)} cm między otworami` : ''}, ${przodTyl}.`
         : `Dno${S.n > 1 ? ' każdego zlewu' : ''}: płyta spadkowa ${fd(S.sL)} × ${fd(S.sW - S.ins)}` +
           `${S.ins > 0 ? ` + wstawka ${fd(S.sL)} × ${fd(S.ins)}` : ''}. ` +
-          `Rant: ${fd(r.bok)} cm po bokach${S.n > 1 ? `, mostek ${fd(S.gap)} cm` : ''}, ${fd(r.przod)} cm z przodu i z tyłu.`;
+          `Rant: ${boki}${S.n > 1 ? `, mostek ${fd(S.gap)} cm` : ''}, ${przodTyl}.`;
   }
 
   const lista = ostrzezeniaWykonawcze(S);
@@ -478,15 +596,21 @@ function kontrolki() {
   const l = limity(S);
   const int = S.mode === 'int';
 
+  // Najpierw sekcje rysowane z HTML-a — suwaki w nich ustawia pętla niżej.
+  rysujObrzeze();
+  rysujPozycje();
+  rysujDodatki();
+
   $('#d-gap').hidden = S.n < 2 || S.mode === 'top';
   $('label[for=n-sL]').textContent =
     (S.n > 1 ? 'Szerokość każdego ' : 'Szerokość ') + (int ? 'zlewu' : 'otworu');
   $('label[for=n-sW]').textContent = int ? 'Głębokość zlewu (od przodu)' : 'Głębokość otworu (od przodu)';
   $('label[for=n-gap]').textContent = int ? 'Mostek między zlewami' : 'Odstęp między umywalkami';
 
-  for (const k of ['L', 'W', 'H', 'sL', 'gap', 'sW', 'ins']) {
+  for (const k of ['L', 'W', 'H', 'sL', 'gap', 'sW', 'ins', 'hb']) {
     const n = $('#n-' + k);
     const r = $('#r-' + k);
+    if (!n || !r) continue;
     if (document.activeElement !== n) n.value = String(S[k]).replace('.', ',');
     r.min = l[k][0];
     r.max = l[k][1];
@@ -518,14 +642,202 @@ function kontrolki() {
   $('#hn').textContent = S.holes;
   $('#mont').checked = !!S.mont;
   $('#reuse').checked = !!S.reuse;
-  $('#holeHint').textContent = int
-    ? S.n === 2
-      ? 'baterie (po jednej na zlew), dozownik'
-      : 'bateria, dozownik'
-    : 'odpływ umywalki, bateria';
+  $('#holeHint').textContent =
+    S.n > 1 ? `bateria Ø35 przy każdej umywalce — do ${maksOtworowKran(S)} szt.` : 'bateria Ø35, osobne kurki — do 3 szt.';
 
   rysujKamienie();
   rysujGrubosci();
+}
+
+/* ─────────────── personalizacja (10.12.2026) ─────────────── */
+
+function rysujObrzeze() {
+  const listwa = grube(S);
+  document.querySelectorAll('[data-obrz]').forEach((b) => {
+    b.setAttribute('aria-pressed', String((b.dataset.obrz === 'listwa') === listwa));
+    // Zlew wycięty w kamieniu potrzebuje ścianek — bez listwy nie ma niecki.
+    if (b.dataset.obrz === 'krawedz') b.disabled = S.mode === 'int';
+  });
+  $('#obrzNota').innerHTML =
+    (S.mode === 'int' ? `<p class="info">Przy zlewie w kamieniu listwa jest konieczna — z niej są ścianki zlewu.</p>` : '') +
+    (notaZaleznosci ? `<p class="info nota-zal">${notaZaleznosci}</p>` : '');
+  $('#wysBlok').hidden = !listwa;
+  $('#bokiBlok').hidden = !listwa;
+  const std = wysokosciStd();
+  const wlasna = wlasnaWysokosc || !std.includes(S.H);
+  $('#wysokosci').innerHTML =
+    std.map((h) => `<button class="chip" data-wys="${h}" aria-pressed="${String(!wlasna && S.H === h)}">${h} cm</button>`).join('') +
+    `<button class="chip" data-wys="wlasna" aria-pressed="${String(wlasna)}">Personalizacja</button>`;
+  $('#dimsH').hidden = !wlasna;
+}
+
+/** Wiersz suwaka pozycji: liczba + suwak + zakres + „Na środek". */
+function wierszPozycji(id, etykieta) {
+  return (
+    `<div class="dim" id="d-${id}"><div class="dl"><label for="n-${id}">${etykieta}</label>` +
+    `<span class="num"><input id="n-${id}" data-poz="${id}" type="text" inputmode="decimal" autocomplete="off"><i>cm</i></span></div>` +
+    `<input id="r-${id}" data-poz="${id}" type="range" step="0.5" aria-label="${etykieta}">` +
+    `<div class="mm"><span id="mn-${id}"></span><button type="button" class="na-srodek" data-srodek="${id}">Na środek</button><span id="mx-${id}"></span></div></div>`
+  );
+}
+
+/** Wartość i granice pozycji — wspólne dla suwaków umywalki, kranu i wieszaków. */
+function pozycja(id) {
+  const gp = granicePozycji(S);
+  const sr = pozycjaSrodek(S);
+  if (id === 'px') return { v: S.px ?? sr.px, min: gp.px[0], max: gp.px[1], srodek: S.px === null };
+  if (id === 'pz') return { v: S.pz ?? sr.pz, min: gp.pz[0], max: gp.pz[1], srodek: S.pz === null };
+  if (id === 'tx') {
+    const m = Math.max(0, S.sL / 2 - 3);
+    return { v: S.tx, min: -m, max: m, srodek: !S.tx };
+  }
+  const i = Number(id.replace('rail', ''));
+  const r = S.rails[i];
+  if (!r) return null;
+  return { v: odLewejWieszaka(r), min: 5, max: Math.max(5, S.L - r.d - 5), srodek: r.x === null };
+}
+
+function ustawPozycje(id, v) {
+  if (id === 'px' || id === 'pz') S[id] = v;
+  else if (id === 'tx') S.tx = v;
+  else {
+    const r = S.rails[Number(id.replace('rail', ''))];
+    if (r) r.x = v + r.d / 2 - S.L / 2;
+  }
+}
+
+function odswiezSuwakPozycji(id) {
+  const n = $('#n-' + id);
+  const r = $('#r-' + id);
+  const p = pozycja(id);
+  if (!n || !r || !p) return;
+  if (document.activeElement !== n) n.value = String(Math.round(p.v * 2) / 2).replace('.', ',');
+  r.min = p.min;
+  r.max = p.max;
+  r.value = p.v;
+  r.style.setProperty('--p', ((p.v - p.min) / Math.max(0.001, p.max - p.min)) * 100 + '%');
+  $('#mn-' + id).textContent = `min. ${fd(p.min)} cm`;
+  $('#mx-' + id).textContent = `maks. ${fd(p.max)} cm`;
+  const sr = r.parentElement.querySelector('[data-srodek]');
+  if (sr) sr.setAttribute('aria-pressed', String(p.srodek));
+}
+
+function rysujPozycje() {
+  document.querySelectorAll('[data-sinktab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.sinktab === zakladkaZlewu)));
+  document.querySelectorAll('#sinkCard [data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== zakladkaZlewu));
+  ['px', 'pz', 'tx'].forEach(odswiezSuwakPozycji);
+  $('#d-tx').hidden = !S.holes;
+}
+
+/** Karta jednej opcji dodatkowej: rysunek, nazwa, przełącznik, treść po włączeniu. */
+function kartaOpcji({ id, rysunek, tytul, opis, wlaczona, klucz, tresc = '' }) {
+  const bezStawki = klucz && !stawkaUstawiona(stawki[klucz]);
+  return (
+    `<div class="opcja${wlaczona ? ' on' : ''}" id="op-${id}">` +
+    `<div class="opcja-gl"><span class="rys" aria-hidden="true">${rysunek}</span>` +
+    `<span class="opcja-tx"><b>${tytul}</b><small>${opis}</small>` +
+    (bezStawki ? `<em class="indyw">wycena indywidualna</em>` : '') +
+    `</span><button class="przelacz" data-dodaj="${id}" aria-pressed="${String(wlaczona)}">${wlaczona ? 'Dodane' : 'Dodaj'}</button></div>` +
+    (wlaczona && tresc ? `<div class="opcja-tresc">${tresc}</div>` : '') +
+    `</div>`
+  );
+}
+
+const RYS = {
+  rails: `<svg viewBox="0 0 60 40"><path d="M4 12 L40 4 L56 10 L20 18 Z M4 12 L4 24 L20 30 L20 18 M20 30 L56 22 L56 10"/><path d="M26 24 L48 19" stroke-width="2.4"/></svg>`,
+  legs: `<svg viewBox="0 0 60 40"><path d="M4 10 L40 4 L56 9 L20 15 Z M4 10 L4 13 L20 18 L56 12 L56 9"/><path d="M8 13 L8 38 M14 15 L14 38 M50 13 L50 34 M56 12 L56 32"/></svg>`,
+  oo: `<svg viewBox="0 0 60 40"><path d="M4 18 L40 8 L56 14 L20 24 Z"/><ellipse cx="30" cy="15" rx="3" ry="1.6"/><ellipse cx="40" cy="13" rx="3" ry="1.6"/><path d="M30 15 L30 6 L34 5"/></svg>`,
+  chus: `<svg viewBox="0 0 60 40"><path d="M4 18 L40 8 L56 14 L20 24 Z"/><path d="M30 14 L42 11 L46 13 L34 16 Z" stroke-width="1.6"/></svg>`,
+};
+
+let podpisDodatkow = '';
+function rysujDodatki() {
+  const wz = miejsceWyzlobienia(S);
+  // Przerysowujemy tylko przy zmianie UKŁADU — inaczej suwak wieszaka
+  // gubiłby palec w połowie przeciągania.
+  const podpis = JSON.stringify([
+    S.rails.map((r) => [r.d, r.x === null]),
+    S.legL, S.legR, S.oo, S.chus, wz?.miesci, S.L, moznaWieszak(S), notaZaleznosci,
+    ['umywalkaWieszak', 'umywalkaNoga', 'umywalkaWyzlobienie', 'otwor'].map((k) => stawkaUstawiona(stawki[k])),
+  ]);
+  if (podpis !== podpisDodatkow) {
+    podpisDodatkow = podpis;
+    const wieszaki = S.rails
+      .map((r, i) => {
+        const dlug = DLUGOSCI_WIESZAKA.filter((d) => d <= S.L - 10)
+          .map((d) => `<button class="chip" data-rail-d="${i}:${d}" aria-pressed="${String(r.d === d)}">${d} cm</button>`)
+          .join('');
+        return (
+          `<div class="wieszak"><div class="dl"><b>Wieszak ${i + 1}</b>` +
+          `<button type="button" class="usun" data-rail-del="${i}" aria-label="Usuń wieszak ${i + 1}">Usuń</button></div>` +
+          `<div class="lbl">Długość</div><div class="chips">${dlug}</div>` +
+          `<div class="lbl">Pozycja</div><div class="chips">` +
+          `<button class="chip" data-rail-poz="${i}:c" aria-pressed="${String(r.x === null)}">Wyśrodkowany</button>` +
+          `<button class="chip" data-rail-poz="${i}:w" aria-pressed="${String(r.x !== null)}">Personalizacja</button></div>` +
+          (r.x !== null ? wierszPozycji('rail' + i, 'Od lewej krawędzi blatu') : '') +
+          `</div>`
+        );
+      })
+      .join('');
+    const nogiTresc =
+      `<div class="chips"><button class="chip" data-leg="L" aria-pressed="${String(S.legL)}">Lewa</button>` +
+      `<button class="chip" data-leg="P" aria-pressed="${String(S.legR)}">Prawa</button></div>` +
+      `<div class="lbl">Wysokość blatu od podłogi</div><div class="chips">` +
+      [80, 85, 90].map((h) => `<button class="chip" data-hb="${h}" aria-pressed="${String(S.hb === h)}">${h} cm</button>`).join('') +
+      `</div>${wierszWymiaru('hb')}` +
+      `<p class="info">Noga zamyka bok blatu, więc pogrubienie tego boku wyłączamy. Kamień na nogę liczymy z tego samego wzoru.</p>`;
+    $('#dodatki').innerHTML =
+      kartaOpcji({
+        id: 'rails',
+        rysunek: RYS.rails,
+        tytul: 'Wieszaki na ręczniki',
+        opis: 'szczelina we froncie listwy',
+        wlaczona: S.rails.length > 0,
+        klucz: 'umywalkaWieszak',
+        tresc:
+          wieszaki +
+          (S.rails.length < MAKS_WIESZAKOW
+            ? `<button type="button" class="btn dodaj-kolejny" data-rail-add="1">+ Dodaj kolejny wieszak</button>`
+            : ''),
+      }) +
+      kartaOpcji({
+        id: 'legs',
+        rysunek: RYS.legs,
+        tytul: 'Nogi boczne',
+        opis: 'z tego samego kamienia, lewa i/lub prawa',
+        wlaczona: iloscNog(S) > 0,
+        klucz: 'umywalkaNoga',
+        tresc: nogiTresc,
+      }) +
+      kartaOpcji({
+        id: 'oo',
+        rysunek: RYS.oo,
+        tytul: 'Otwory dodatkowe',
+        opis: 'na dozownik mydła, mydelniczkę, kurek',
+        wlaczona: S.oo > 0,
+        klucz: 'otwor',
+        tresc:
+          `<div class="dl" style="min-height:48px"><span>Ile otworów</span>` +
+          `<span class="step"><button data-oo="-1" aria-label="Mniej otworów dodatkowych">−</button><output>${S.oo}</output>` +
+          `<button data-oo="1" aria-label="Więcej otworów dodatkowych">+</button></span></div>`,
+      }) +
+      kartaOpcji({
+        id: 'chus',
+        rysunek: RYS.chus,
+        tytul: 'Wyżłobienie na pudełko chusteczek',
+        opis: `zagłębienie ${WYZLOBIENIE.a} × ${WYZLOBIENIE.b} cm w blacie`,
+        wlaczona: !!S.chus,
+        klucz: 'umywalkaWyzlobienie',
+        tresc:
+          `<div class="lbl">Po której stronie umywalki</div><div class="chips">` +
+          `<button class="chip" data-chus="L" aria-pressed="${String(S.chus === 'L')}">Z lewej</button>` +
+          `<button class="chip" data-chus="P" aria-pressed="${String(S.chus === 'P')}">Z prawej</button></div>` +
+          (wz && !wz.miesci
+            ? `<p class="info">Obok umywalki zostaje tylko ${fd(Math.max(0, wz.pas))} cm — dokładne miejsce ustalimy na projekcie albo przesuniemy umywalkę.</p>`
+            : ''),
+      });
+  }
+  S.rails.forEach((r, i) => r.x !== null && odswiezSuwakPozycji('rail' + i));
 }
 
 /**
@@ -742,6 +1054,16 @@ panel.addEventListener('input', (e) => {
     rysujKamienie();
     return;
   }
+  if (t.dataset.poz) {
+    const id = t.dataset.poz;
+    const p = pozycja(id);
+    const v = t.type === 'range' ? +t.value : liczba(t.value);
+    if (p && Number.isFinite(v) && v >= p.min && v <= p.max) {
+      ustawPozycje(id, v);
+      przelicz();
+    }
+    return;
+  }
   const k = t.dataset.k;
   if (!k) return;
   ga.start(S.mode);
@@ -788,6 +1110,108 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset;
+  notaZaleznosci = '';
+
+  if (d.obrz) {
+    if (d.obrz === 'krawedz' && S.mode !== 'int') {
+      S.H = plytaCm(S);
+      wlasnaWysokosc = false;
+    } else if (d.obrz === 'listwa' && !grube(S)) {
+      S.H = 15;
+    }
+    przelicz();
+    return;
+  }
+  if (d.wys) {
+    if (d.wys === 'wlasna') wlasnaWysokosc = true;
+    else {
+      wlasnaWysokosc = false;
+      S.H = Number(d.wys);
+    }
+    przelicz();
+    return;
+  }
+  if (d.sinktab) {
+    zakladkaZlewu = d.sinktab;
+    rysujPozycje();
+    return;
+  }
+  if (d.srodek) {
+    if (d.srodek === 'px' || d.srodek === 'pz') S[d.srodek] = null;
+    else if (d.srodek === 'tx') S.tx = 0;
+    else {
+      const r = S.rails[Number(d.srodek.replace('rail', ''))];
+      if (r) r.x = null;
+    }
+    przelicz();
+    return;
+  }
+  if (d.dodaj) {
+    const on = b.getAttribute('aria-pressed') === 'true';
+    if (d.dodaj === 'rails') {
+      if (on) S.rails = [];
+      else {
+        // Wieszak potrzebuje listwy — zamiast okna z błędem po prostu ją
+        // dokładamy (albo podnosimy) i mówimy o tym jednym zdaniem.
+        if (!moznaWieszak(S)) {
+          S.H = Math.max(12, S.H);
+          notaZaleznosci = `Dodaliśmy listwę ${fd(S.H)} cm — wieszak to szczelina w niej.`;
+        }
+        S.rails = [{ d: S.L >= 70 ? 60 : 40, x: null }];
+      }
+    } else if (d.dodaj === 'legs') {
+      S.legL = S.legR = !on;
+      if (!on && (S.left || S.right)) notaZaleznosci = 'Nogi zamykają boki blatu — pogrubienie boków wyłączyliśmy.';
+    } else if (d.dodaj === 'oo') S.oo = on ? 0 : 1;
+    else if (d.dodaj === 'chus') S.chus = on ? null : 'P';
+    ga.start(S.mode);
+    przelicz();
+    return;
+  }
+  if (d.railD) {
+    const [i, dl] = d.railD.split(':').map(Number);
+    if (S.rails[i]) S.rails[i].d = dl;
+    przelicz();
+    return;
+  }
+  if (d.railPoz) {
+    const [i, tryb] = d.railPoz.split(':');
+    const r = S.rails[Number(i)];
+    if (r) r.x = tryb === 'c' ? null : (r.x ?? 0);
+    przelicz();
+    return;
+  }
+  if (d.railDel) {
+    S.rails.splice(Number(d.railDel), 1);
+    przelicz();
+    return;
+  }
+  if (d.railAdd) {
+    if (S.rails.length < MAKS_WIESZAKOW) S.rails.push({ d: 40, x: null });
+    przelicz();
+    return;
+  }
+  if (d.leg) {
+    const k = d.leg === 'L' ? 'legL' : 'legR';
+    S[k] = !S[k];
+    przelicz();
+    return;
+  }
+  if (d.hb) {
+    S.hb = Number(d.hb);
+    przelicz();
+    return;
+  }
+  if (d.oo) {
+    S.oo = Math.max(0, Math.min(4, S.oo + Number(d.oo)));
+    przelicz();
+    return;
+  }
+  if (d.chus) {
+    S.chus = d.chus;
+    przelicz();
+    return;
+  }
 
   if (d.mode) {
     S.mode = d.mode;
@@ -812,7 +1236,7 @@ document.addEventListener('click', (e) => {
       S.sL = szerokoscWyciecia(S, S.L);
       // Liczba otworów podpowiada się z liczby umywalek: jedna bateria
       // (albo jeden odpływ) na miskę. Klient może to potem zmienić.
-      if (S.holes === poprzednie) S.holes = Math.min(3, v);
+      if (S.holes === poprzednie) S.holes = v;
     }
     przelicz();
   } else if (d.dekor) {
@@ -851,7 +1275,7 @@ document.addEventListener('click', (e) => {
     podglad && podglad.rozloz(on);
     rysujOdczyt();
   } else if (b.id === 'hm' || b.id === 'hp') {
-    S.holes = Math.max(0, Math.min(3, S.holes + (b.id === 'hp' ? 1 : -1)));
+    S.holes = Math.max(0, Math.min(maksOtworowKran(S), S.holes + (b.id === 'hp' ? 1 : -1)));
     przelicz();
   } else if (b.id === 'toNieJa') {
     // Wspólny telefon albo komputer w salonie — da się wyjść z pamięci.
@@ -939,7 +1363,10 @@ inicjujZgody();
 sledzTelefony();
 zapamietajZrodlo();
 
-$('#dimsTop').innerHTML = ['L', 'W', 'H'].map(wierszWymiaru).join('');
+$('#dimsTop').innerHTML = ['L', 'W'].map(wierszWymiaru).join('');
+$('#dimsH').innerHTML = wierszWymiaru('H');
+$('#pozycje').innerHTML = wierszPozycji('px', 'Od lewej krawędzi blatu') + wierszPozycji('pz', 'Od przedniej krawędzi blatu');
+$('#kranPoz').innerHTML = wierszPozycji('tx', 'Przesunięcie kranu w bok');
 $('#dimsSink').innerHTML = ['sL', 'gap', 'sW', 'ins'].map(wierszWymiaru).join('');
 $('#presets').innerHTML = PRESETY.map((p) => `<button class="chip" data-pre="${p}">${p[0]} × ${p[1]}</button>`).join('');
 
