@@ -95,8 +95,46 @@ export function toLazienka(pomieszczenie) {
   return t.startsWith('lazienk') || t.startsWith('łazienk');
 }
 
+/**
+ * Czy to parapet? (zlecenie Dawida, 21.12.2026 — trzecia opcja kalkulatora.)
+ *
+ * Parapet nie ma zlewu, płyty grzewczej ani otworów, więc żadne z tych
+ * wycięć nie wchodzi do wyceny, nawet gdyby przyszło w parametrach.
+ * Montaż albo odbiór własny — do wyboru, jak w łazience.
+ */
+export function toParapet(pomieszczenie) {
+  return String(pomieszczenie || '').toLowerCase().startsWith('parapet');
+}
+
+/**
+ * Parapet: same wycięcia „brak" i odbiór własny dozwolony. Wspólne dla
+ * ścieżki z konsultantem i bez niego, żeby obie liczyły to samo.
+ */
+function opcjeParapetu(odbior, zewnetrzny) {
+  return {
+    pomieszczenie: 'parapet',
+    // Od rodzaju zależy stawka montażu od sztuki (wewnętrzny / zewnętrzny).
+    parapet: zewnetrzny ? 'zewnetrzny' : 'wewnetrzny',
+    zlew: 'brak',
+    zlewy: 1,
+    plyta: 'brak',
+    otwory: 0,
+    dostawa: odbior ? 'odbior' : 'montaz',
+  };
+}
+
 /** Opcje obróbki z parametrów konsultanta — wspólne dla wszystkich materiałów. */
 export function opcjeZParametrow(params) {
+  if (toParapet(params?.pomieszczenie))
+    return {
+      ...opcjeParapetu(
+        !!params?.odbior_wlasny,
+        params?.parapet_zewnetrzny === true || String(params?.parapet || '').toLowerCase().startsWith('zewn')
+      ),
+      mat: !!params?.wykonczenie_matowe,
+      listwa: 0,
+      krawedz: Number(params?.krawedz_mb) || 0,
+    };
   const lazienka = toLazienka(params?.pomieszczenie);
   return {
     // Pomieszczenie w postaci znormalizowanej — silnik po nim poznaje, czy
@@ -127,6 +165,7 @@ export function opcjeZParametrow(params) {
  * odbioru własnego.
  */
 export function opcjeZeSzczegolow(szczegoly = {}, pomieszczenie) {
+  if (toParapet(pomieszczenie)) return opcjeParapetu(!!szczegoly.odbior, !!szczegoly.zewnetrzny);
   const lazienka = toLazienka(pomieszczenie);
   return {
     pomieszczenie: lazienka ? 'lazienka' : 'kuchnia',
@@ -207,6 +246,8 @@ export function odczytajSzczegoly(wiadomosc) {
     // „bez montażu — odbiór własny" z pomocnika; przy pisaniu ręcznym
     // łapiemy też naturalne sformułowania klienta.
     odbior: /odbi(o|ó)r w(l|ł)asny|bez monta(z|ż)u|odbior(e|ę) sam|sam odbior/.test(t),
+    // Parapet: „Parapet zewnętrzny…" z pomocnika albo z ręki klienta.
+    zewnetrzny: /zewn(e|ę)trzn/.test(t),
   };
 }
 

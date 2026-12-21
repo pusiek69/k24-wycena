@@ -1080,19 +1080,29 @@ function rysuj(box, stan, paczka) {
               )
             ),
         naturalny ? null : pole('Grubość', wybor(grubosci.map((g) => [g, g + ' mm']), stan.grubosc, (v) => ((stan.grubosc = v), odswiez()))),
-        pole('Pomieszczenie', wybor([['kuchnia', 'kuchnia'], ['lazienka', 'łazienka']], stan.opcje.pomieszczenie || 'kuchnia', (v) => {
+        pole('Pomieszczenie', wybor([['kuchnia', 'kuchnia'], ['lazienka', 'łazienka'], ['parapet', 'parapet']], stan.opcje.pomieszczenie || 'kuchnia', (v) => {
           stan.opcje.pomieszczenie = v;
+          // Parapet (21.12.2026): bez zlewu, płyty i otworów — inaczej po
+          // przełączeniu z kuchni zostałyby w wycenie po cichu.
+          if (v === 'parapet') Object.assign(stan.opcje, { zlew: 'brak', plyta: 'brak', otwory: 0 });
+          else if (stan.opcje.zlew === 'brak') Object.assign(stan.opcje, { zlew: 'podblat', plyta: v === 'kuchnia' ? 'nakladana' : 'brak', otwory: 1 });
           odswiez();
         })),
         pole('Montaż', wybor([['montaz', 'z montażem (8%)'], ['odbior', 'odbiór własny (23%)']], stan.opcje.dostawa === 'odbior' ? 'odbior' : 'montaz', (v) => {
           stan.opcje.dostawa = v === 'odbior' ? 'odbior' : 'montaz';
           odswiez();
         })),
+        ...(stan.opcje.pomieszczenie === 'parapet'
+          ? [
+              pole('Rodzaj parapetu', wybor([['wewnetrzny', 'wewnętrzny'], ['zewnetrzny', 'zewnętrzny']], stan.opcje.parapet === 'zewnetrzny' ? 'zewnetrzny' : 'wewnetrzny', (v) => ((stan.opcje.parapet = v), odswiez()))),
+            ]
+          : [
         pole('Zlew / umywalka', wybor([['podblat', 'podwieszany'], ['nablat', 'nablatowy']], stan.opcje.zlew || 'podblat', (v) => ((stan.opcje.zlew = v), odswiez()))),
         (stan.opcje.pomieszczenie || 'kuchnia') === 'kuchnia'
           ? pole('Płyta indukcyjna', wybor([['nakladana', 'nakładana'], ['licowana', 'licowana']], stan.opcje.plyta || 'nakladana', (v) => ((stan.opcje.plyta = v), odswiez())))
           : pole('Umywalki (szt.)', licznik(stan.opcje.umywalki ?? 1, 1, (v) => ((stan.opcje.umywalki = v), odswiez()))),
         pole('Otwory (szt.)', licznik(stan.opcje.otwory ?? 1, 0, (v) => ((stan.opcje.otwory = v), odswiez())))
+            ])
       ),
 
       /* ── dodatki i usługi z cennika (16.09.2026) ── */

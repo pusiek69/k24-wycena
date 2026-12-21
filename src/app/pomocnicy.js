@@ -84,10 +84,22 @@ export function pomocnikPomieszczenie(wyslij) {
       opis: 'Pytamy o umywalki i otwory. Można też odebrać blat samemu, bez montażu.',
       wiadomosc: 'Potrzebuję blatu łazienkowego.',
     },
+    /*
+     * PARAPET (zlecenie Dawida, 21.12.2026): trzecia karta zamiast osobnej
+     * strony — ten sam materiał, katalog i promocje co blaty. Dalej pytamy
+     * tylko o wymiary, sztuki i montaż: zlewu, płyty ani otworów tu nie ma.
+     */
+    {
+      id: 'parapet',
+      nazwa: 'Parapet',
+      krotki: 'Wewnętrzny parapet okienny, jeden lub kilka.',
+      opis: 'Pytamy tylko o wymiary, liczbę sztuk i montaż. Można odebrać samemu.',
+      wiadomosc: 'Potrzebuję parapetu.',
+    },
   ];
 
   return ramka(
-    { tytul: 'Blat do kuchni czy do łazienki?', krok: 'pomieszczenie' },
+    { tytul: 'Co wyceniamy: blat do kuchni, do łazienki czy parapet?', krok: 'pomieszczenie' },
     h(
       'div',
       { class: 'pom-karty' },
@@ -155,9 +167,9 @@ export function pomocnikRodzaj(wyslij) {
       {
         class: 'pom-pomin',
         type: 'button',
-        onclick: () => wyslij('pomieszczenie:wstecz', 'Chcę jeszcze raz wybrać: kuchnia czy łazienka.'),
+        onclick: () => wyslij('pomieszczenie:wstecz', 'Chcę jeszcze raz wybrać: kuchnia, łazienka czy parapet.'),
       },
-      '← Kuchnia czy łazienka?'
+      '← Kuchnia, łazienka czy parapet?'
     )
   );
 }
@@ -492,14 +504,24 @@ const zdanieOdcinka = (o) => {
  * Kropka na końcu dopiero wtedy, gdy zdania nie zamknęło już „szt." —
  * inaczej ostatni element wychodził jako „2 szt..".
  */
-const zdanieWymiarow = (lista) => {
+const zdanieWymiarow = (lista, parapet = false) => {
   const tresc = lista.map(zdanieOdcinka).join(', ');
-  return `Wymiary blatu: ${tresc}${tresc.endsWith('.') ? '' : '.'}`;
+  return `Wymiary ${parapet ? 'parapetu' : 'blatu'}: ${tresc}${tresc.endsWith('.') ? '' : '.'}`;
+};
+
+/** Teksty kroku wymiarów dla parapetu (21.12.2026): płytsza głębokość i podpis od razu. */
+const WYMIARY_PARAPETU = {
+  tytul: 'Podaj wymiary parapetu',
+  dodaj: '+ Dodaj parapet o innym wymiarze',
+  podpowiedz: 'Głębokość z wysunięciem przed ścianę. Kilka takich samych? Ustaw liczbę sztuk.',
 };
 
 /** 4. Wymiary — tyle element\u00f3w, ile trzeba; g\u0142\u0119boko\u015b\u0107 podpowiedziana. */
-export function pomocnikWymiary(wyslij) {
-  const odcinki = [{ gl: 60, dl: '', etykieta: '', szt: 1 }];
+export function pomocnikWymiary(wyslij, pomieszczenie = 'kuchnia') {
+  const parapet = pomieszczenie === 'parapet';
+  const GL = parapet ? 25 : 60;
+  const ET = parapet ? 'Parapet' : '';
+  const odcinki = [{ gl: GL, dl: '', etykieta: ET, szt: 1 }];
   const lista = h('div', { class: 'pom-odcinki' });
 
   /*
@@ -512,7 +534,7 @@ export function pomocnikWymiary(wyslij) {
   let pytanie = null;
   if (pamiec) {
     const uzyj = () =>
-      wyslij('wymiary', zdanieWymiarow(pamiec.odcinki));
+      wyslij('wymiary', zdanieWymiarow(pamiec.odcinki, parapet));
     const edytuj = () => {
       odcinki.length = 0;
       for (const o of pamiec.odcinki)
@@ -619,7 +641,7 @@ export function pomocnikWymiary(wyslij) {
             'div',
             { class: 'pom-wymiary' },
             /* Podpowiedz o parapecie pod glebokoscia usunieta 8.12 na prosbe Dawida. */
-            pole('G\u0142\u0119boko\u015b\u0107', '60', o.gl, (v) => (o.gl = v), false),
+            pole('G\u0142\u0119boko\u015b\u0107', String(GL), o.gl, (v) => (o.gl = v), false),
             h('span', { class: 'pom-x', 'aria-hidden': 'true' }, '\u00d7'),
             pole('D\u0142ugo\u015b\u0107', 'np. 300', o.dl, (v) => (o.dl = v), true)
           ),
@@ -632,11 +654,11 @@ export function pomocnikWymiary(wyslij) {
           class: 'pom-dodaj',
           type: 'button',
           onclick: () => {
-            odcinki.push({ gl: odcinki[odcinki.length - 1]?.gl || 60, dl: '', etykieta: '', szt: 1 });
+            odcinki.push({ gl: odcinki[odcinki.length - 1]?.gl || GL, dl: '', etykieta: ET, szt: 1 });
             rysuj();
           },
         },
-        '+ Dodaj kolejny element \u2014 np. drugi blat przy kuchni w L, wyspa'
+        parapet ? WYMIARY_PARAPETU.dodaj : '+ Dodaj kolejny element \u2014 np. drugi blat przy kuchni w L, wyspa'
       )
     );
   };
@@ -645,7 +667,7 @@ export function pomocnikWymiary(wyslij) {
   const gotowe = () => {
     const wazne = odcinki
       .map((o) => ({
-        gl: Number(o.gl) || 60,
+        gl: Number(o.gl) || GL,
         dl: Number(o.dl) || 0,
         etykieta: czystaEtykieta(o.etykieta),
         szt: sztuki(o.szt),
@@ -657,17 +679,17 @@ export function pomocnikWymiary(wyslij) {
      * bo to on buduje parametry wyceny. Gdy klient niczego nie nazwał,
      * zdanie wygląda dokładnie jak dotąd.
      */
-    wyslij('wymiary', zdanieWymiarow(wazne));
+    wyslij('wymiary', zdanieWymiarow(wazne, parapet));
   };
 
   return ramka(
-    { tytul: 'Podaj wymiary blatu', krok: 'wymiary' },
+    { tytul: parapet ? WYMIARY_PARAPETU.tytul : 'Podaj wymiary blatu', krok: 'wymiary' },
     pytanie,
     h(
       'p',
       { class: 'pom-podpowiedz' },
-      'G\u0142\u0119boko\u015b\u0107 zwykle 60 cm \u2014 wystarczy wpisa\u0107 d\u0142ugo\u015b\u0107. '
-        + 'Przy kuchni w L lub U podaj ka\u017cd\u0105 \u015bcian\u0119 jako osobny element.'
+      parapet ? WYMIARY_PARAPETU.podpowiedz : 'G\u0142\u0119boko\u015b\u0107 zwykle 60 cm \u2014 wystarczy wpisa\u0107 d\u0142ugo\u015b\u0107. '
+          + 'Przy kuchni w L lub U podaj ka\u017cd\u0105 \u015bcian\u0119 jako osobny element.'
     ),
     lista,
     /* §2.8: na telefonie „Gotowe" idzie na pelna szerokosc, a link zmiany
@@ -714,6 +736,7 @@ export function pomocnikWymiary(wyslij) {
  * @param {{grubosci?: string[], domyslna?: string, opisy?: Record<string,string>}} [grubosc]
  */
 export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia', grubosc = {}) {
+  const parapet = pomieszczenie === 'parapet';
   const lazienka = pomieszczenie === 'lazienka';
   const grubosci = Array.isArray(grubosc.grubosci) ? grubosc.grubosci.map(String) : [];
   const zGruboscia = grubosci.length > 1;
@@ -723,6 +746,7 @@ export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia', grubosc = {
     indukcja: 'nakładana',
     otwory: 1,
     dostawa: 'montaz',
+    parapet: 'wewnętrzny',
     grubosc: grubosci.includes(String(grubosc.domyslna)) ? String(grubosc.domyslna) : grubosci[0],
   };
 
@@ -789,7 +813,9 @@ export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia', grubosc = {
     ],
     () => wybor.dostawa,
     (v) => (wybor.dostawa = v),
-    'Przy odbiorze własnym nie robimy pomiaru — blat tniemy ściśle wg podanych wymiarów, ' +
+    (parapet
+      ? 'Przy odbiorze własnym nie robimy pomiaru — parapet tniemy ściśle wg podanych wymiarów, '
+      : 'Przy odbiorze własnym nie robimy pomiaru — blat tniemy ściśle wg podanych wymiarów, ') +
       'a odbiór jest w zakładzie przy ul. Szpitalnej 8 w Tarnobrzegu.'
   );
 
@@ -803,7 +829,7 @@ export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia', grubosc = {
     ? h(
         'div',
         { class: 'pom-grupa' },
-        h('span', { class: 'pom-grupa-label' }, 'Grubość blatu'),
+        h('span', { class: 'pom-grupa-label' }, parapet ? 'Grubość parapetu' : 'Grubość blatu'),
         h(
           'div',
           { class: 'o-warianty' },
@@ -830,9 +856,13 @@ export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia', grubosc = {
 
   // Bez wyboru grubości zdanie jest co do znaku takie jak przed 8.12.2026.
   const zdanieGrubosci = () => (zGruboscia ? `Grubość blatu: ${wybor.grubosc} mm. ` : '');
+  const zdanieGrubosciParapetu = () => (zGruboscia ? `Grubość parapetu: ${wybor.grubosc} mm. ` : '');
 
   const opis = () =>
-    lazienka
+    parapet
+      ? `Parapet ${wybor.parapet}, ${wybor.dostawa === 'odbior' ? 'bez montażu — odbiór własny z zakładu' : 'z montażem u klienta'}` +
+        `. ${zdanieGrubosciParapetu()}Proszę o wycenę parapetu.`
+      : lazienka
       ? `Umywalka ${wybor.zlew}, liczba umywalek: ${wybor.zlewy}, ` +
         `otwory w blacie: ${wybor.otwory}, ` +
         (wybor.dostawa === 'odbior'
@@ -846,7 +876,17 @@ export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia', grubosc = {
   return ramka(
     { tytul: 'Kilka szczegółów i liczymy', krok: 'szczegoly' },
     gruboscGrupa,
-    ...(lazienka
+    ...(parapet
+      ? [
+          grupa(
+            'Rodzaj parapetu',
+            'parapet',
+            ['wewnętrzny', 'zewnętrzny'],
+            'Wewnętrzny — od strony pokoju. Zewnętrzny — na elewacji, od strony ulicy.'
+          ),
+          montaz,
+        ]
+      : lazienka
       ? [
           grupa('Umywalka', 'zlew', ['podwieszana', 'nablatowa']),
           grupaOgolna(

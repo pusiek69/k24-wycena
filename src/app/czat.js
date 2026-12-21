@@ -275,7 +275,10 @@ export function uruchomCzat(root, akcje = {}) {
     // jest w ogóle możliwy. Konsultant ma je podawać, ale gdy zapomni —
     // a klient przeszedł kreatorem — bierzemy je stąd, zamiast zgadywać.
     params = { ...(params || {}) };
-    if (!params.pomieszczenie && stan.pomieszczenie) params.pomieszczenie = stan.pomieszczenie;
+    // Parapet klient WYKLIKAŁ — to fakt, nie domysł modelu. Gdyby konsultant
+    // podał „kuchnia", doliczyłby zlew, płytę i pomiar do zwykłego parapetu.
+    if (stan.pomieszczenie === 'parapet') params.pomieszczenie = 'parapet';
+    else if (!params.pomieszczenie && stan.pomieszczenie) params.pomieszczenie = stan.pomieszczenie;
     else if (params.pomieszczenie && !stan.pomieszczenie) stan.pomieszczenie = params.pomieszczenie;
 
     /*
@@ -755,7 +758,7 @@ export function uruchomCzat(root, akcje = {}) {
     else if (stan.material === 'interstone' && !stan.kodPlyty)
       el = pomocnikKamien(szukajPlyt, podajKodRecznie, wybrano);
     else if (!stan.dekor) el = pomocnikDekor(stan.material, wybrano);
-    else if (!stan.wymiary) el = pomocnikWymiary(wybrano);
+    else if (!stan.wymiary) el = pomocnikWymiary(wybrano, stan.pomieszczenie);
     else if (!stan.szczegoly) el = pomocnikSzczegoly(wybrano, stan.pomieszczenie, gruboscDoWyboru());
 
     if (el) {

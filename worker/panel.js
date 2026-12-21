@@ -112,7 +112,7 @@ export const GRUPY_STAWEK = [
   {
     id: 'montaz',
     tytul: 'Montaż i dojazd',
-    klucze: ['montazBaza', 'montazZaM2', 'pomiar', 'transportKm', 'montazDzien', 'dodatkowaOsoba'],
+    klucze: ['montazBaza', 'montazZaM2', 'montazParapetuWewn', 'montazParapetuZewn', 'pomiar', 'transportKm', 'montazDzien', 'dodatkowaOsoba'],
   },
   {
     id: 'zlew',

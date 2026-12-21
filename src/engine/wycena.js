@@ -1,4 +1,4 @@
-import { upakuj, opisPlyt } from './pakowanie.js';
+import { upakuj, opisPlyt, sztuki } from './pakowanie.js';
 import { opcjaDostepna } from './opcje-dekoru.js';
 
 /**
@@ -211,18 +211,35 @@ export function wycen(firma, w, dataISO) {
   // (`odbiorWlasny` policzone na górze, bo decyduje też o stawce VAT.)
   // Część pozycji dotyczy tylko kuchni (pomiar Prolinerem). Brak wskazanego
   // pomieszczenia traktujemy jak kuchnię — tak samo jak reszta aplikacji.
-  const lazienka = String((w.opcje || {}).pomieszczenie || '')
-    .toLowerCase()
-    .startsWith('lazienk');
+  /*
+   * PARAPET (zlecenie Dawida, 21.12.2026) liczymy pod tym względem jak
+   * łazienkę: bez pomiaru Prolinerem i bez stałej podstawy obróbki pod
+   * łączony blat kuchenny. Docięcie i polerowanie od metra zostaje, bo
+   * parapet też się tnie i poleruje. Zmienna nazywa się więc „bez kuchni",
+   * a nie „łazienka" — chodzi o wszystko, co kuchnią nie jest.
+   */
+  const pomieszczenieTxt = String((w.opcje || {}).pomieszczenie || '').toLowerCase();
+  const parapet = pomieszczenieTxt.startsWith('parapet');
+  const lazienka = pomieszczenieTxt.startsWith('lazienk') || parapet;
+  /*
+   * Montaż parapetu liczymy OD SZTUKI, osobno dla wewnętrznego
+   * i zewnętrznego (polecenie Dawida, 21.12.2026). Zwykły montaż blatu
+   * (baza + od m²) przy parapecie nie wchodzi — przy jednym parapecie
+   * sama baza byłaby kilka razy droższa od kamienia.
+   */
+  const rodzajParapetu = (w.opcje || {}).parapet === 'zewnetrzny' ? 'zewnetrzny' : 'wewnetrzny';
+  const sztukElementow = (w.odcinki || []).reduce((a, o) => a + sztuki(o?.szt), 0);
 
   for (const r of firma.robocizna || []) {
     if (r.tylkoZMontazem && odbiorWlasny) continue;
     if (r.tylkoKuchnia && lazienka) continue;
+    if (r.bezParapetu && parapet) continue;
+    if (r.tylkoParapet && (!parapet || r.tylkoParapet !== rodzajParapetu)) continue;
 
     // `m2blatu` to powierzchnia samych elementów blatu — bez ścinki, którą
     // klient i tak kupuje w cenie płyty. `m2` liczy metraż płatny (z płytą).
     const ilosc =
-      r.per === 'mb' ? pak.mb : r.per === 'm2' ? m2Platne : r.per === 'm2blatu' ? pak.m2Blatu : 1;
+      r.per === 'mb' ? pak.mb : r.per === 'm2' ? m2Platne : r.per === 'm2blatu' ? pak.m2Blatu : r.per === 'szt' ? sztukElementow : 1;
 
     // Pozycja może mieć część stałą (dojazd, wniesienie, przygotowanie) —
     // naliczaną RAZ na całą wycenę, niezależnie od liczby elementów.
@@ -236,12 +253,12 @@ export function wycen(firma, w, dataISO) {
     // za które nie liczymy osobno, ale klient ma je widzieć na liście.
     if (kwota <= 0 && !r.wCenie) continue;
 
-    const jednostka = r.per === 'mb' ? 'm.b.' : 'm²';
+    const jednostka = r.per === 'mb' ? 'm.b.' : r.per === 'szt' ? 'szt.' : 'm²';
     pozycje.push({
       grupa: 'usługi',
       nazwa: r.label,
       // Klient widzi samą ilość, bez stawki — kartę i jego mail czyta `detal`.
-      detal: r.per === 'mb' || r.per === 'm2blatu' ? `${round1(ilosc)} ${jednostka}` : r.detal,
+      detal: r.per === 'mb' || r.per === 'm2blatu' || r.per === 'szt' ? `${round1(ilosc)} ${jednostka}` : r.detal,
       // Dawid w mailu leadowym widzi, z czego kwota się złożyła.
       // Pozycja bez `per` jest naliczana RAZ na zlecenie (pomiar Prolinerem) —
       // dopisywanie jej „1 m² ×" było mylące w mailu do firmy.

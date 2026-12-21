@@ -72,6 +72,20 @@ export const PARAMETRY = [
     domyslnie: 200,
   },
   {
+    klucz: 'montazParapetuWewn',
+    label: 'Montaż parapetu wewnętrznego',
+    jednostka: 'zł/szt.',
+    domyslnie: zCennika(150),
+    opis: 'Od sztuki, zamiast montażu blatu (baza + od m²). Przy odbiorze własnym nie wchodzi.',
+  },
+  {
+    klucz: 'montazParapetuZewn',
+    label: 'Montaż parapetu zewnętrznego',
+    jednostka: 'zł/szt.',
+    domyslnie: zCennika(250),
+    opis: 'Od sztuki, zamiast montażu blatu (baza + od m²). Przy odbiorze własnym nie wchodzi.',
+  },
+  {
     klucz: 'pomiar',
     label: 'Pomiar cyfrowy Proliner (tylko kuchnia)',
     jednostka: 'zł raz na zlecenie',
@@ -271,6 +285,8 @@ export function zastosujUstawienia(firmy, ustawienia) {
       }
       if (r.id === 'pomiar') return { ...r, cena: u.pomiar };
       if (r.id === 'montaz') return { ...r, baza: u.montazBaza, cena: u.montazZaM2 };
+      if (r.id === 'montazParapetuWewn') return { ...r, cena: u.montazParapetuWewn };
+      if (r.id === 'montazParapetuZewn') return { ...r, cena: u.montazParapetuZewn };
       return r;
     });
 

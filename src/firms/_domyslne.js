@@ -134,6 +134,30 @@ export const ROBOCIZNA = [
     // Odpada w całości przy odbiorze własnym z zakładu — razem z bazą,
     // stawką od metra i transportem. Reszta produkcji zostaje bez zmian.
     tylkoZMontazem: true,
+    // Parapet ma własny montaż od sztuki (niżej).
+    bezParapetu: true,
+  },
+  /*
+   * MONTAŻ PARAPETU — od sztuki (polecenie Dawida, 21.12.2026):
+   * „za jeden parapet zewnętrzny 250 zł, a za wewnętrzny 150 zł".
+   * Kwoty przyjęte jako NETTO, jak cały cennik usług Dawida (patrz
+   * nagłówek pliku), więc idą przez `zCennika`. Panel może je nadpisać.
+   */
+  {
+    id: 'montazParapetuWewn',
+    label: 'Montaż parapetu wewnętrznego',
+    cena: zCennika(150),
+    per: 'szt',
+    tylkoParapet: 'wewnetrzny',
+    tylkoZMontazem: true,
+  },
+  {
+    id: 'montazParapetuZewn',
+    label: 'Montaż parapetu zewnętrznego',
+    cena: zCennika(250),
+    per: 'szt',
+    tylkoParapet: 'zewnetrzny',
+    tylkoZMontazem: true,
   },
 ];
 
