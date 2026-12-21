@@ -1,4 +1,4 @@
-import { upakuj, opisPlyt, sztuki } from './pakowanie.js';
+import { upakuj, opisPlyt, sztuki, ileJeszczeSieZmiesci } from './pakowanie.js';
 import { opcjaDostepna } from './opcje-dekoru.js';
 
 /**
@@ -179,6 +179,26 @@ export function wycen(firma, w, dataISO) {
   // Konglomeraty/spieki kupujemy w płytach; kamień naturalny rozliczamy metrażem.
   const wgMetrazu = firma.rozliczenieMaterialu === 'metraz';
   const m2Platne = wgMetrazu ? pak.m2Blatu * (1 + (firma.narzutOdpad ?? 0.1)) : pak.m2Kupione;
+
+  /*
+   * PARAPET Z PŁYTY (decyzja Dawida, 21.12.2026): cena zostaje liczona
+   * od płyty, ale klient dowiaduje się, ile jeszcze takich parapetów
+   * zmieści się w tym, za co już płaci. Przy jednej sztuce to zwykle
+   * kilka kolejnych — dobry powód, żeby zamówić od razu wszystkie okna.
+   */
+  const czyParapet = String((w.opcje || {}).pomieszczenie || '').toLowerCase().startsWith('parapet');
+  if (czyParapet && !wgMetrazu && (w.odcinki || []).length) {
+    const wzor = w.odcinki.reduce((a, o) => (Number(o.dl) * Number(o.gl) > Number(a.dl) * Number(a.gl) ? o : a));
+    const wiecej = ileJeszczeSieZmiesci(w.odcinki, plyta, wzor);
+    if (wiecej > 0) {
+      const slowo = wiecej === 1 ? 'parapet' : wiecej < 5 || (wiecej > 20 && [2, 3, 4].includes(wiecej % 10)) ? 'parapety' : 'parapetów';
+      ostrzezenia.push(
+        `Materiał liczymy ${pak.polowka && !pak.plytyPelne ? 'z połówki płyty' : pak.plytyPelne === 1 && !pak.polowka ? 'z całej płyty' : 'z całych płyt'} — ` +
+          `w tej samej cenie kamienia wytniemy jeszcze ${wiecej}${wiecej >= 20 ? '+' : ''} ${slowo} ` +
+          `${wzor.gl}×${wzor.dl} cm. Doliczamy wtedy tylko obróbkę i montaż.`
+      );
+    }
+  }
 
   // Promocja: pokazujemy klientowi, ile zyskuje względem ceny podstawowej.
   // Do oszczędności doliczamy też zniesioną dopłatę za mat — to realny zysk,

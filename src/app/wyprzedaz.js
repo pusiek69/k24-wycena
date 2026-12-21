@@ -12,6 +12,7 @@
  */
 import { kluczDekoru } from './wyprzedaz-klucz.js';
 import { FIRMY, firmaWgSlug } from '../firms/index.js';
+import { wycen } from '../engine/wycena.js';
 
 /** Slug pseudo-firmy. Musi być stały — kreator porównuje po nim `stan.firma`. */
 export const SLUG = 'wyprzedaz';
@@ -363,6 +364,55 @@ export function ostrzezenieOWyprzedazy(w, plyty) {
   // połówki nie ma (`polowkaDozwolona: false`), ale liczymy ostrożnie.
   const potrzeba = (w.pak?.plytyPelne || 0) + (w.pak?.polowka ? 1 : 0);
   return brakuje(plyta, potrzeba);
+}
+
+/**
+ * RESZTKA Z PLACU NA PARAPETY (decyzja Dawida, 21.12.2026).
+ *
+ * Parapet z nowej płyty kosztuje tyle, co połówka albo cała płyta — przy
+ * jednej, dwóch sztukach to kilka razy więcej niż rynek. Resztki Dawid
+ * wpisuje do wyprzedaży z PRAWDZIWYM wymiarem, więc tu sprawdzamy, czy
+ * te same parapety zmieszczą się w JEDNEJ takiej płycie i czy wyjdzie
+ * wyraźnie taniej. Liczy ten sam silnik, z tymi samymi elementami
+ * i opcjami — różnica bierze się wyłącznie z materiału.
+ *
+ * Tylko parapety: blat kuchenny z resztki to inna rozmowa (łączenia,
+ * dobór rysunku) i nie chcemy jej podsuwać automatem.
+ *
+ * @param {object} w      wynik `wycen()` dla parapetu z katalogu
+ * @param {Array}  plyty  lista z `/wyprzedaz`
+ * @returns {string|null} zdanie do `w.ostrzezenia` albo null
+ */
+export function resztkaNaParapet(w, plyty) {
+  if (!w?.ok || w.firma?.slug === SLUG) return null;
+  if (!String(w.opcje?.pomieszczenie || '').toLowerCase().startsWith('parapet')) return null;
+
+  let najlepsza = null;
+  for (const p of doPokazania(plyty)) {
+    const dekor = kluczDekoru(p);
+    const alt = wycen(firmaDlaPlyty(plyty, dekor), {
+      dekor,
+      grubosc: String(p.gruboscMm),
+      odcinki: w.odcinki,
+      opcje: w.opcje,
+    });
+    if (!alt.ok) continue;
+    // Jedna płyta z placu, bez łączenia i bez elementu „obok płyty".
+    const plyt = (alt.pak?.plytyPelne || 0) + (alt.pak?.polowka ? 1 : 0);
+    if (plyt !== 1 || alt.pak?.laczenia) continue;
+    if ((alt.ostrzezenia || []).some((t) => /nie mieści się|łączenia/.test(t))) continue;
+    if (!(alt.razem < w.razem * 0.97)) continue;
+    if (!najlepsza || alt.razem < najlepsza.alt.razem) najlepsza = { p, alt };
+  }
+  if (!najlepsza) return null;
+
+  const { p, alt } = najlepsza;
+  const zl = (n) => `${(Math.round(n / 10) * 10).toLocaleString('pl-PL')} zł`;
+  return (
+    `Taniej z płyty z naszej wyprzedaży: ${p.nazwa} (${p.plytaDlCm}×${p.plytaGlCm} cm, ${p.gruboscMm} mm) — ` +
+    `te same parapety za ok. ${zl(alt.razem)} zamiast ${zl(w.razem)}. ` +
+    'Wystarczy wybrać „NATURA WYPRZEDAŻ" w kalkulatorze albo dopisać to w wiadomości do Dawida.'
+  );
 }
 
 /**

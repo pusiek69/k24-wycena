@@ -300,3 +300,29 @@ function liczba(...kandydaci) {
 function fmtCm(n) {
   return String(Math.round(n * 10) / 10).replace('.', ',');
 }
+
+/**
+ * ILE JESZCZE TAKICH ELEMENTÓW WEJDZIE W JUŻ OPŁACONĄ PŁYTĘ
+ * (zlecenie Dawida, 21.12.2026 — parapety).
+ *
+ * Jeden parapet z nowej płyty kosztuje tyle, co połówka albo cała płyta,
+ * bo materiał kupujemy w płytach. Zamiast to ukrywać, mówimy klientowi
+ * wprost, ile kolejnych parapetów tego samego wymiaru wytniemy z reszty
+ * BEZ dopłaty za kamień. Liczy to ten sam silnik co wycenę — dokładamy
+ * po jednej sztuce, dopóki metraż kupionych płyt się nie zmieni.
+ *
+ * @returns {number} 0, gdy nic więcej się nie zmieści (albo brak danych)
+ */
+export function ileJeszczeSieZmiesci(odcinki, plyta, wzor, limit = 20) {
+  if (!wzor || !(Number(wzor.dl) > 0) || !(Number(wzor.gl) > 0)) return 0;
+  const baza = upakuj(odcinki, plyta);
+  if (!baza.m2Kupione) return 0;
+  const jeden = { dl: Number(wzor.dl), gl: Number(wzor.gl) };
+  let ile = 0;
+  while (ile < limit) {
+    const proba = upakuj([...odcinki, ...Array(ile + 1).fill(jeden)], plyta);
+    if (!proba.m2Kupione || proba.m2Kupione > baza.m2Kupione + 1e-6) break;
+    ile++;
+  }
+  return ile;
+}

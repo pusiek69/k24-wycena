@@ -7,6 +7,7 @@ import {
   plytaWgDekoru,
   kluczDekoru,
   ostrzezenieOWyprzedazy,
+  resztkaNaParapet,
   plytaZTekstu,
 } from './wyprzedaz.js';
 import { zaladowane as plytyWyprzedazy } from './wyprzedaz-dane.js';
@@ -78,6 +79,9 @@ const POWITANIE =
 function dopiszOstrzezenie(w) {
   const uwaga = ostrzezenieOWyprzedazy(w, plytyWyprzedazy());
   if (uwaga && !w.ostrzezenia.includes(uwaga)) w.ostrzezenia.push(uwaga);
+  // Parapet: tańsza resztka z placu, jeśli te same parapety w niej wejdą.
+  const resztka = resztkaNaParapet(w, plytyWyprzedazy());
+  if (resztka && !w.ostrzezenia.includes(resztka)) w.ostrzezenia.push(resztka);
   return w;
 }
 

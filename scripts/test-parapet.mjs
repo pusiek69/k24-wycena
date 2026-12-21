@@ -127,3 +127,20 @@ test('wiadomość z pomocnika parapetu daje odbiór własny', () => {
   assert.equal(s.zewnetrzny, false);
   assert.equal(odczytajSzczegoly('Parapet zewnętrzny, z montażem u klienta.').zewnetrzny, true);
 });
+
+test('jeden parapet z płyty: nota, ile jeszcze takich zmieści się bez dopłaty za kamień', () => {
+  const w = licz([{ gl: 25, dl: 150 }], opcjeZeSzczegolow({}, 'parapet'));
+  const nota = (w.ostrzezenia || []).find((t) => /wytniemy jeszcze/.test(t));
+  assert.ok(nota, 'brak noty o kolejnych parapetach');
+  const ile = Number(nota.match(/jeszcze (\d+)/)[1]);
+  assert.ok(ile >= 5, `na płycie standardowej powinno wejść kilka kolejnych, jest ${ile}`);
+  // Sprawdzenie w drugą stronę: tyle sztuk więcej NIE zmienia ceny kamienia.
+  const pelna = licz([{ gl: 25, dl: 150, szt: Math.min(9, 1 + ile) }], opcjeZeSzczegolow({}, 'parapet'));
+  if (1 + ile <= 9) assert.equal(Math.round(pelna.materialBrutto), Math.round(w.materialBrutto));
+  assert.doesNotMatch(nota, /rabat/i);
+});
+
+test('blat kuchenny nie dostaje noty o parapetach', () => {
+  const k = licz([{ gl: 60, dl: 150 }], opcjeZeSzczegolow({ otwory: 1 }, 'kuchnia'));
+  assert.ok(!(k.ostrzezenia || []).some((t) => /wytniemy jeszcze/.test(t)));
+});
