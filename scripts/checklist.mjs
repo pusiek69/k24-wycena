@@ -28,8 +28,10 @@ const ok = (nr, opis, warunek, szczegol = '') => {
 // decyzją Dawida. Liczby są wpisane świadomie — mają piszczeć, gdy katalog
 // zmieni się bez decyzji.
 const kolekcje = {
-  'avant-quartz': 62,
-  caesarstone: 24,
+  // Avant 64 i Caesarstone 25 od 15.10.2026: audyt dekorów dodał Patagonia Brive,
+  // Travertine Lacaze (Avant) i Adamina (Caesarstone) z cennika 2026.
+  'avant-quartz': 64,
+  caesarstone: 25,
   technistone: 54,
   // Keralini 48 od 9.10.2026: rozbicie na wykończenia (43 dekory × wykończenia)
   // i wycofanie sześciu pozycji bez ceny w cenniku 2026 — decyzja Dawida.
@@ -42,7 +44,7 @@ for (const [slug, ile] of Object.entries(kolekcje)) {
   razem += n;
   if (n !== ile) zgodne = false;
 }
-ok(1, 'kolekcje i liczba dekorów', zgodne && razem === 188, `${razem} dekorów`);
+ok(1, 'kolekcje i liczba dekorów', zgodne && razem === 191, `${razem} dekorów`);
 
 /* 2. Technistone: format płyty, tylko całe płyty, przelicznik */
 const techn = czytaj('src/firms/technistone.js');
@@ -335,7 +337,7 @@ ok(16, 'link „Zobacz dekory" prowadzi do jednej marki', wielomarkowe.length ==
     braki.push('kreator nie blokuje odbioru w kuchni');
   if (!kreator.includes('pomocnikPomieszczenie')) braki.push('kreator nie pyta o pomieszczenie');
   if (prompt !== null) {
-    if (!prompt.includes('KROK 0 — kuchnia czy łazienka')) braki.push('konsultant nie pyta o pomieszczenie');
+    if (!prompt.includes('KROK 0 — kuchnia, łazienka czy parapet')) braki.push('konsultant nie pyta o pomieszczenie');
     if (!prompt.includes('O PŁYTĘ INDUKCYJNĄ W ŁAZIENCE NIE PYTASZ'))
       braki.push('konsultant może pytać o indukcję w łazience');
     if (!prompt.includes('TYLKO BLATY ŁAZIENKOWE')) braki.push('konsultant może dać odbiór własny w kuchni');
