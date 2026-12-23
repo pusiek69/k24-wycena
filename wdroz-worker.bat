@@ -7,12 +7,11 @@ rem ---------------------------------------------------------------------
 rem  WDROZENIE WORKERA (czesc serwerowa)
 rem
 rem  Worker obsluguje zgloszenia z kalkulatora, maile, SMS-y i asystenta.
-rem  Strona na kam24h.pl wdraza sie sama po wypchnieciu zmian, ale worker
-rem  NIE - jego trzeba wdrozyc osobno, ta komenda.
+rem  Strona i worker wdrazaja sie same z GitHuba po zmianie na main.
 rem
-rem  Kiedy to klikac: po kazdej zmianie, ktora dotyka serwera - nowy
-rem  dostawca w cenniku (asystent musi go znac), zmiana tresci maili,
-rem  SMS-ow albo wytycznych asystenta.
+rem  Kiedy to klikac: TYLKO awaryjnie, gdy publikacja z GitHuba nie
+rem  dziala. Najpierw pobierz najnowsza wersje (git pull) - inaczej
+rem  na serwer wroci stary kod z tego komputera.
 rem
 rem  CLOUDFLARE_ACCOUNT_ID jest potrzebny, bo bez niego wrangler
 rem  odbija sie bledem 7403 (konto nalezy do dwoch organizacji).

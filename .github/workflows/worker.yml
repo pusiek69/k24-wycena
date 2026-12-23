@@ -1,0 +1,65 @@
+# Publikacja Workera (asystent na czacie, panel, maile, SMS-y) z GitHuba.
+#
+# Strona wdraża się sama przez Netlify; ten plik robi to samo dla Workera.
+# Potrzebuje dwóch sekretów (Settings → Secrets and variables → Actions):
+#   CLOUDFLARE_API_TOKEN  token z szablonu „Edit Cloudflare Workers"
+#   WORKER_WYTYCZNE       cała treść worker/prompt.local.md
+#
+# REPOZYTORIUM JEST PUBLICZNE, więc logi też. Dlatego wytyczne i token
+# dostaje tylko ten krok, który ich używa, a testy idą na prompcie zapasowym.
+name: Publikacja Workera
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'worker/**'
+      - 'src/**' # panel i maile importują moduły ze strony, a asystent zna dekory
+      - 'scripts/build-worker.mjs'
+      - 'wrangler.toml'
+      - 'package-lock.json'
+      - '.github/workflows/worker.yml'
+  workflow_dispatch: # przycisk „Run workflow" — np. po zmianie samych wytycznych
+
+permissions:
+  contents: read
+
+# Dwa wdrożenia naraz mogłyby skończyć się w złej kolejności.
+concurrency:
+  group: worker-produkcja
+  cancel-in-progress: false
+
+jobs:
+  wdroz:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Testy
+        run: npm test
+
+      - name: Złożenie Workera z wytycznymi
+        env:
+          WORKER_WYTYCZNE: ${{ secrets.WORKER_WYTYCZNE }}
+          WYMAGAJ_WYTYCZNYCH: '1'
+        run: |
+          printf '%s' "$WORKER_WYTYCZNE" > worker/prompt.local.md
+          npm run worker
+
+      - name: Wysłanie do Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          # To nie sekret — ten sam numer stoi w wdroz-worker.bat.
+          CLOUDFLARE_ACCOUNT_ID: 8d0b9237e0be0f0375301a50ae5f1f3e
+        run: npx --yes wrangler@4.177.0 deploy

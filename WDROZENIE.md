@@ -141,19 +141,30 @@ Bez tego rozmowa z konsultantem i wysyłka zgłoszeń będą blokowane.
 Przy okazji sprawdź, czy są ustawione: `ANTHROPIC_API_KEY`, `RESEND_API_KEY`,
 `LEAD_EMAIL`. Nie podawaj mi tych wartości — mają zostać wyłącznie u Ciebie.
 
-### Wgrywanie kodu — przez wrangler, nie przez wklejanie
+### Wgrywanie kodu — samo, z GitHuba
 
-Kodu **nie wkleja się już ręcznie** w edytorze Cloudflare (25 kB przez
-przeglądarkę to proszenie się o ucięty plik). W repozytorium jest
-`wrangler.toml`, więc aktualizacja to dwie komendy:
+Worker wdraża się tak jak strona: zmiana trafia na `main`, a GitHub Actions
+(`.github/workflows/worker.yml`) uruchamia testy, składa Workera i wysyła go
+do Cloudflare. Przebieg widać w zakładce **Actions** repozytorium. Gdy cokolwiek
+się nie uda, na produkcji zostaje poprzednia wersja.
 
-```bash
-npm run worker        # generuje worker/worker.js z szablonu + cenników
-npx wrangler deploy   # wysyła do Cloudflare
-```
+Jednorazowo trzeba dodać dwa sekrety (GitHub → repozytorium → **Settings →
+Secrets and variables → Actions → New repository secret**):
 
-Logowanie (`npx wrangler login`) robi się raz — otwiera przeglądarkę,
-klikasz **Allow**, token ląduje lokalnie na Twoim komputerze.
+| Nazwa | Wartość |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | token z Cloudflare, szablon **Edit Cloudflare Workers**, tylko konto firmowe |
+| `WORKER_WYTYCZNE` | cała treść pliku `worker/prompt.local.md` |
+
+**Zmiana wytycznych asystenta:** plik `worker/prompt.local.md` jest poza gitem,
+więc po jego edycji trzeba wkleić nową treść do `WORKER_WYTYCZNE`, a potem
+kliknąć **Actions → Publikacja Workera → Run workflow**. Bez tego następne
+wdrożenie przywróci poprzednią treść. Sekret mieści do 48 kB.
+
+**Zmiany w bazie** (`worker/schema.sql`, `worker/migracje/`) nie wykonują się
+same — uruchamia się je osobno, przed wdrożeniem kodu, który ich potrzebuje.
+
+Awaryjnie, z komputera: `wdroz-worker.bat` (wymaga `npx wrangler login`).
 
 Dwie rzeczy zabezpieczone w `wrangler.toml`, o których łatwo zapomnieć:
 
@@ -194,9 +205,8 @@ i **jednym kliknięciem można cofnąć się do poprzedniej wersji**
 (Deploys → wybrany deploy → Publish deploy) — gdyby coś poszło nie tak.
 
 Zmiany w cennikach robisz narzędziem (`start-cennik.cmd`), potem `git push`.
-Zmiany w zachowaniu konsultanta: `worker/prompt.local.md` → `npm run worker`
-→ `npx wrangler deploy` (Worker nie wdraża się z GitHuba — trzeba go
-wysłać osobno, ale to jedna komenda).
+Zmiany w zachowaniu konsultanta: `worker/prompt.local.md` → sekret
+`WORKER_WYTYCZNE` na GitHubie → **Run workflow** (szczegóły w punkcie 3).
 
 ---
 

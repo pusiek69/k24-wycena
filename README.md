@@ -165,9 +165,9 @@ Gdyby Worker nie odpowiadał, zgłoszenie idzie zapasowo przez Netlify Forms,
 npm run worker     # składa worker/worker.js (wstrzykuje aktualne dekory)
 ```
 
-Zawartość `worker/worker.js` wklejasz w Cloudflare (Workers → edytuj → Deploy).
-**Wytyczne konsultanta edytujesz w `worker/prompt.local.md`** (plik poza repozytorium)
-i uruchamiasz `npm run worker` ponownie.
+Na produkcję Worker trafia sam po zmianie na `main` (GitHub Actions).
+**Wytyczne konsultanta edytujesz w `worker/prompt.local.md`** (plik poza repozytorium),
+a potem aktualizujesz sekret `WORKER_WYTYCZNE` — patrz `WDROZENIE.md`, punkt 3.
 
 Sekrety ustawia się raz w Cloudflare (Settings → Variables and Secrets):
 

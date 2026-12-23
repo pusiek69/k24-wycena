@@ -157,6 +157,21 @@ const MARKI = {
 const sciezkaPromptu = path.join(ROOT, 'worker', 'prompt.local.md');
 let wytyczne = PROMPT_ZAPASOWY;
 
+/*
+ * Przy publikacji z GitHuba brak wytycznych ma ZATRZYMAĆ wdrożenie. Prompt
+ * zapasowy na produkcji to asystent, który odpowiada, ale bez naszych zasad —
+ * nikt by tego od razu nie zauważył. Próg łapie też wklejkę uciętą w połowie.
+ */
+const MIN_WYTYCZNE = 20_000; // bajtów; pełny plik ma ponad 35 kB (12.2026)
+if (process.env.WYMAGAJ_WYTYCZNYCH === '1') {
+  const rozmiar = fs.existsSync(sciezkaPromptu) ? fs.statSync(sciezkaPromptu).size : 0;
+  if (rozmiar < MIN_WYTYCZNE) {
+    console.error(`✗ Wytyczne asystenta mają ${rozmiar} B, a powinny co najmniej ${MIN_WYTYCZNE} B.`);
+    console.error('  Sprawdź sekret WORKER_WYTYCZNE na GitHubie. Nic nie zostało wdrożone.');
+    process.exit(1);
+  }
+}
+
 if (fs.existsSync(sciezkaPromptu)) {
   wytyczne = fs.readFileSync(sciezkaPromptu, 'utf8').trim();
   console.log(`  wytyczne      ${(Buffer.byteLength(wytyczne) / 1024).toFixed(1)} kB z prompt.local.md`);
