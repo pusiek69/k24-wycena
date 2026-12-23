@@ -71,6 +71,7 @@ import {
   opisOdcinkaZWymiarem,
 } from './etykiety-odcinkow.js';
 import * as cenyPoz from './ceny-pozycji.js';
+import { policzKosztPlyty } from './koszt-plyty.js';
 
 
 /** Wartość opcji „Kamień naturalny" w wyborze kolekcji. */
@@ -161,6 +162,13 @@ export function uruchomOferteDawida(root, paczka) {
     // i domyślnie wyłączony — Dawid zwykle poprawia wycenę w trakcie
     // rozmowy telefonicznej, a klient po prostu odświeża stronę.
     powiadomOAktualizacji: false,
+    /*
+     * KOSZT PŁYTY (23.12.2026) — tylko na ekran Dawida. Te pola celowo NIE
+     * wchodzą do `parametry` ani do zamrożonej oferty: oba trafiają do klienta.
+     */
+    koszty: null, // null = jeszcze się wczytują
+    kosztyBlad: false,
+    kosztReczny: { klucz: '', m2: 0 },
   };
   if (!stan.odcinki.length) stan.odcinki = [{ gl: 60, dl: 300 }];
 
@@ -176,8 +184,31 @@ export function uruchomOferteDawida(root, paczka) {
     rysuj(box, stan, paczka);
   });
 
+  pobierzKoszty(paczka).then((koszty) => {
+    stan.koszty = koszty || {};
+    stan.kosztyBlad = !koszty;
+    // Podmieniamy sam blok kosztu. Pełne przerysowanie w tym momencie
+    // zabrałoby Dawidowi pole, w którym właśnie pisze, albo podgląd oferty.
+    stan.odswiezKoszt?.();
+  });
+
   // Prefill z leada naturalnego: od razu dociągamy świeżą cenę z magazynu.
   if (naturalny && stan.nat.kod) pobierzPlyte(box, stan, paczka);
+}
+
+/** Procenty zakupu z bazy — worker oddaje je tylko za podpisem właściciela. */
+async function pobierzKoszty(paczka) {
+  try {
+    const r = await fetch(`${API_BASE}/koszt-plyty`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ leadId: paczka.leadId, exp: paczka.exp, podpis: paczka.podpis }),
+    });
+    const dane = await r.json();
+    return r.ok && dane?.ok ? dane.koszty || {} : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Lookup płyty po kodzie — ta sama droga co w kalkulatorze klienta. */
@@ -1165,6 +1196,9 @@ function rysuj(box, stan, paczka) {
       /* ── podgląd pozycji / błąd ── */
       w.ok ? podgladPozycji(stan, oferta, odswiez, w) : h('div', { class: 'form-blad' }, w.blad || 'Nie udało się policzyć.'),
 
+      /* ── ile ta płyta kosztuje Dawida — wyłącznie na jego ekranie ── */
+      w.ok ? blokKosztu(stan, w, oferta) : null,
+
       /* ── pasek właściciela ── */
       w.ok ? pasekWlasciciela(stan, oferta, odswiez) : null,
 
@@ -1949,6 +1983,109 @@ function zamrozWarianty(stan, oferta) {
       });
     })
     .filter(Boolean);
+}
+
+/**
+ * KOSZT PŁYTY (zlecenie Dawida, 23.12.2026) — ile sam płaci dostawcy.
+ *
+ * Zwijany, bo Dawid pokazuje czasem ten ekran klientowi; wybór zostaje
+ * zapamiętany w przeglądarce. Blok odświeża się sam, bez `rysuj()`.
+ */
+const KLUCZ_ZWINIECIA = 'k24h-koszt-zwiniety';
+
+function blokKosztu(stan, w, oferta) {
+  // Cena wpisana ręcznie dotyczy jednej konkretnej płyty — po zmianie
+  // materiału nie może po cichu policzyć kosztu innego.
+  const klucz = [stan.firma, w.dekor, w.grubosc, w.kodPlyty || ''].join('|');
+  if (stan.kosztReczny.klucz !== klucz) stan.kosztReczny = { klucz, m2: 0 };
+
+  let zwiniety = false;
+  try {
+    zwiniety = localStorage.getItem(KLUCZ_ZWINIECIA) === '1';
+  } catch {
+    /* przeglądarka bez pamięci — blok po prostu startuje otwarty */
+  }
+
+  const tresc = h('div', {});
+  const rysujTresc = () => tresc.replaceChildren(...wierszeKosztu(stan, w, oferta, rysujTresc));
+  stan.odswiezKoszt = rysujTresc;
+  rysujTresc();
+
+  return h(
+    'details',
+    {
+      class: 'od-pasek od-koszt',
+      open: zwiniety ? undefined : 'open',
+      ontoggle: (e) => {
+        try {
+          localStorage.setItem(KLUCZ_ZWINIECIA, e.target.open ? '0' : '1');
+        } catch {
+          /* jw. */
+        }
+      },
+    },
+    h('summary', { class: 'q-kicker' }, 'Twój koszt płyty (widzi tylko Dawid)'),
+    tresc
+  );
+}
+
+function wierszeKosztu(stan, w, oferta, odswiezBlok) {
+  // Wyprzedaż i płyta własna nie mają reguły w panelu — tylko cena z ręki.
+  const slug =
+    stan.firma === NATURALNY
+      ? 'interstone'
+      : stan.firma === WLASNA || stan.firma === WYPRZEDAZ_SLUG
+        ? null
+        : stan.firma;
+  const k = policzKosztPlyty(w, { koszty: stan.koszty || {}, slug, recznaM2: stan.kosztReczny.m2 });
+  const wiersz = (nazwa, detal, kwota) =>
+    h('div', { class: 'oferta-poz' }, h('span', {}, nazwa, detal ? h('small', {}, detal) : null), h('b', {}, kwota));
+
+  const poleCeny = pole(
+    'Cena, którą płacisz (zł netto za m²)',
+    h('input', {
+      type: 'number', inputmode: 'decimal', min: '0', step: '0.01',
+      value: stan.kosztReczny.m2 || '',
+      placeholder: k ? String(Math.round(k.nettoM2)) : 'wpisz cenę',
+      onchange: (e) => {
+        stan.kosztReczny.m2 = Math.max(0, Number(e.target.value) || 0);
+        odswiezBlok();
+      },
+    })
+  );
+  const siatka = h('div', { class: 'od-siatka' }, poleCeny);
+
+  if (!k) {
+    const powod =
+      slug && stan.koszty === null
+        ? 'Wczytuję…'
+        : slug && stan.kosztyBlad
+          ? 'Nie udało się wczytać Twoich kosztów. Odśwież stronę albo wpisz cenę niżej.'
+          : slug
+            ? 'Nie znam Twojej ceny tego materiału. Uzupełnij ją w panelu: Stawki zakładu → Koszt płyt, albo wpisz niżej dla tej wyceny.'
+            : 'Dla tej płyty nie ma zapisanej ceny zakupu — wpisz ją niżej.';
+    return [h('p', { class: 'form-nota', style: 'margin:8px 0 0' }, powod), siatka];
+  }
+
+  const ofertaNetto = oferta.razem / (1 + (w.stawkaVat ?? 0));
+  const naMateriale = k.klientNetto - k.netto;
+  return [
+    wiersz(
+      'Płacisz za materiał',
+      `${liczba(k.m2, 2)} m² × ${zl(k.nettoM2)} netto · z VAT ${zl(k.brutto)}`,
+      `${zl(k.netto)} netto`
+    ),
+    wiersz('Materiał w cenniku dla klienta', `różnica: ${zl(naMateriale)} netto`, `${zl(k.klientNetto)} netto`),
+    wiersz(
+      'Zostaje z oferty po zapłaceniu za płytę',
+      `oferta ${zl(ofertaNetto)} netto, po upustach · z tego jeszcze robocizna, dojazd i reszta kosztów`,
+      `${zl(ofertaNetto - k.netto)} netto`
+    ),
+    k.zrodlo === 'panel-bez-promocji'
+      ? h('p', { class: 'form-nota', style: 'margin:8px 0 0' }, 'Dekor jest w promocji, a w panelu nie ma dla niej osobnego procentu — koszt liczę jak poza promocją.')
+      : null,
+    siatka,
+  ].filter(Boolean);
 }
 
 function pasekWlasciciela(stan, oferta, odswiez) {

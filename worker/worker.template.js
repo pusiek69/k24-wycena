@@ -61,6 +61,7 @@ import {
   dopiszWiadomosc,
   ofertaPoTokenie,
   odczytajStawki,
+  odczytajKosztyPlyt,
   dodajKlientaRecznie,
 } from './baza.js';
 import { listaPlyt, zdjeciePlyty, dostepna } from './wyprzedaz-baza.js';
@@ -156,6 +157,7 @@ export default {
       if (sciezka === '/oferta/wyslij') return await obsluzOfertaWyslij(request, env, cors);
       if (sciezka === '/oferta/napisz') return await obsluzOfertaNapisz(request, env, cors, ctx);
       if (sciezka === '/dyktando') return await obsluzDyktando(request, env, cors);
+      if (sciezka === '/koszt-plyty') return await obsluzKosztPlyty(request, env, cors);
       if (sciezka === '/magazyn') return await obsluzMagazyn(request, cors, ctx);
       if (sciezka === '/wyprzedaz') return await obsluzWyprzedaz(request, env, cors);
       return json({ error: 'Nieznany adres.' }, 404, cors);
@@ -722,6 +724,21 @@ async function obsluzDyktando(request, env, cors) {
   const wynik = await rozpoznajDyktando(env, d?.tekst);
   if (!wynik.ok) return json({ error: wynik.blad }, 400, cors);
   return json({ ok: true, dane: wynik.dane }, 200, cors);
+}
+
+/**
+ * KOSZT PŁYT DLA EDYTORA WŁAŚCICIELA (23.12.2026).
+ *
+ * To jedyne miejsce poza panelem, które oddaje procenty zakupu — i wyłącznie
+ * za podpisem właściciela. Nic z tej odpowiedzi nie może trafić do trasy
+ * publicznej ani do zapisywanej oferty.
+ */
+async function obsluzKosztPlyty(request, env, cors) {
+  const d = await request.json().catch(() => null);
+  if (!(await tokenWlasciciela(env, d?.leadId, d?.exp, d?.podpis, true)))
+    return json({ error: 'Link wygasł — otwórz wycenę z panelu jeszcze raz.' }, 403, cors);
+  if (!env.BAZA) return json({ error: 'Brak bazy.' }, 503, cors);
+  return json({ ok: true, koszty: await odczytajKosztyPlyt(env) }, 200, { ...cors, 'cache-control': 'no-store' });
 }
 
 async function tokenWlasciciela(env, leadId, exp, podpisKlienta, dopuscTestowa = false) {

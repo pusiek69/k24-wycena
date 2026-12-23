@@ -324,6 +324,8 @@ export function wycen(firma, w, dataISO) {
           nazwa: wariant.label,
           detal: `${round1(m2Platne)} m² · +${Math.round(wariant.procentMaterialu * 100)}% do ceny kamienia`,
           brutto: cenaM2Netto * wariant.procentMaterialu * m2Platne * (1 + vat),
+          // Płacimy ją dostawcy razem z płytą — patrz app/koszt-plyty.js.
+          odDostawcy: true,
         });
         continue;
       }
@@ -368,6 +370,7 @@ export function wycen(firma, w, dataISO) {
         nazwa: o.label,
         detal: o.per === 'm2' ? `${round1(m2Platne)} m² × ${fmtStawka(o.cena)}` : undefined,
         brutto: kwotaBrutto(o.cena, firma, vat, vatZrodla) * mnoznik(o, pak, m2Platne),
+        ...(o.zCennika ? { odDostawcy: true } : {}),
       });
     }
   }

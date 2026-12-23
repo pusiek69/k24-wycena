@@ -18,6 +18,7 @@
 import { resend, nadawca, doDawida } from './poczta.js';
 import { linkPlyty } from '../src/app/magazyn-linki.js';
 import { PARAMETRY } from '../src/app/ustawienia.js';
+import { MATERIALY } from '../src/app/koszt-plyty.js';
 import { poprawnyKod } from './partnerzy.js';
 import {
   partnerPoKodzie,
@@ -64,6 +65,8 @@ import {
   zapiszMeta,
   odczytajStawki,
   zapiszStawki,
+  odczytajKosztyPlyt,
+  zapiszKosztyPlyt,
   dopiszWiadomosc,
   rozmowaOferty,
 } from './baza.js';
@@ -205,6 +208,7 @@ export async function obsluzPanel(request, env) {
     return await apiKlientNowy(request, env);
   if (sciezka === '/panel/api/csv') return await apiCsv(env);
   if (sciezka === '/panel/api/stawki') return await apiStawki(request, env);
+  if (sciezka === '/panel/api/koszty') return await apiKoszty(request, env);
   if (sciezka === '/panel/api/sms-auto') return await apiSmsAuto(request, env, 'smsPoOfercie');
   if (sciezka === '/panel/api/sms-dawid') return await apiSmsAuto(request, env, 'smsDoDawida');
   if (sciezka === '/panel/api/test') return await apiTest(request, env);
@@ -599,6 +603,19 @@ async function apiStawki(request, env) {
     return json({ ok: true, zapisanych: ile, stawki: await odczytajStawki(env) });
   }
   return json({ ok: true, opis: STAWKI, grupy: GRUPY_DLA_PANELU, stawki: await odczytajStawki(env) });
+}
+
+/**
+ * KOSZT PŁYT (23.12.2026): ile Dawid płaci dostawcom. Tylko za ciasteczkiem
+ * panelu; edytor na kam24h.pl dostaje to samo przez /koszt-plyty za podpisem.
+ */
+async function apiKoszty(request, env) {
+  if (request.method === 'POST') {
+    const d = await request.json().catch(() => null);
+    if (!d?.koszty || typeof d.koszty !== 'object') return json({ error: 'Niepoprawne dane.' }, 400);
+    return json({ ok: true, koszty: await zapiszKosztyPlyt(env, d.koszty) });
+  }
+  return json({ ok: true, materialy: MATERIALY, koszty: await odczytajKosztyPlyt(env) });
 }
 
 /**
@@ -2165,12 +2182,74 @@ async function rysujStawki(){
       '<p class="mini"><label style="display:inline-flex;align-items:center;gap:.4rem;min-height:40px">' +
       '<input type="checkbox" id="sms-dawid"> SMS do mnie (796 991 128) o nowej wycenie i wiadomo\u015bci klienta</label></p>' +
     '</div></details>' +
+    '<details class="grupa-stawek" id="koszty-plyt"><summary>Koszt p\u0142yt \u2014 ile p\u0142acisz dostawcy' +
+    STRZALKA_GRUPY + '</summary><div class="sms-pola" id="koszty-pola"><p class="mini">Wczytuj\u0119\u2026</p></div></details>' +
     '<div class="pasek-zapisu">' +
       '<button class="btn" type="button" id="stawki-zapisz">Zapisz stawki</button> ' +
       '<button class="btn cichy" type="button" id="stawki-test">Wycena testowa \u2197</button> ' +
       '<span class="mini" id="stawki-info">zmiany dzia\u0142aj\u0105 od razu w kalkulatorze</span>' +
     '</div>';
   stawkiNarysowane = true;
+  rysujKoszty();
+}
+
+/*
+ * KOSZT PLYT (23.12.2026). Osobny zapis, a nie wspolny ze stawkami: tamte
+ * ida do publicznego kalkulatora, te nie moga opuscic panelu i edytora.
+ */
+function kosztWierszHtml(m, k){
+  var opcja = function(v, t){ return '<option value="' + v + '"' + (k.sposob === v ? ' selected' : '') + '>' + t + '</option>'; };
+  var pole = function(nazwa, opis){
+    var v = (k[nazwa] === null || k[nazwa] === undefined) ? '' : k[nazwa];
+    return '<input type="number" min="0" step="0.1" inputmode="decimal" style="width:6.5rem" data-koszt-pole="' + nazwa + '" value="' + esc(v) +
+      '" placeholder="' + opis + '" aria-label="' + esc(m[1]) + ' \u2014 ' + opis + '">';
+  };
+  return '<div data-koszt="' + esc(m[0]) + '" style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;padding:.45rem 0;border-top:1px solid var(--linia)">' +
+    '<b style="flex:1 1 9rem">' + esc(m[1]) + '</b>' +
+    '<select data-koszt-pole="sposob" aria-label="' + esc(m[1]) + ' \u2014 spos\u00f3b" style="width:auto">' +
+      opcja('dodaje', 'dok\u0142adam % do zakupu') + opcja('upust', 'mam % taniej od ceny klienta') + '</select>' +
+    pole('procent', '%') + pole('promo', '% promo') + '</div>';
+}
+
+async function rysujKoszty(){
+  var c = document.getElementById('koszty-pola');
+  if(!c) return;
+  try {
+    var r = await fetch('/panel/api/koszty');
+    var d = await r.json();
+    if(!r.ok || !d.ok) throw new Error();
+    c.innerHTML = '<p class="mini">Z tego edytor wyceny liczy, ile p\u0142acisz za p\u0142yt\u0119. Widzisz to tylko Ty. ' +
+      'Przyk\u0142ad: przy 25% dok\u0142adanych do zakupu p\u0142yta za 1250 z\u0142 dla klienta kosztuje Ci\u0119 1000 z\u0142. ' +
+      'Drugie pole jest na czas promocji dostawcy. Puste pole = koszt nieznany. Te liczby nie zmieniaj\u0105 cen dla klient\u00f3w.</p>' +
+      d.materialy.map(function(m){ return kosztWierszHtml(m, d.koszty[m[0]] || {sposob:'dodaje'}); }).join('') +
+      '<p style="padding-top:.6rem"><button class="btn" type="button" id="koszty-zapisz">Zapisz koszty p\u0142yt</button> ' +
+      '<span class="mini" id="koszty-info" role="status"></span></p>';
+  } catch(e) {
+    c.innerHTML = '<p class="mini">Nie uda\u0142o si\u0119 wczyta\u0107 koszt\u00f3w. Od\u015bwie\u017c panel.</p>';
+  }
+}
+
+async function zapiszKoszty(przycisk){
+  var koszty = {}, wpisane = 0, info = document.getElementById('koszty-info');
+  [].forEach.call(document.querySelectorAll('[data-koszt]'), function(w){
+    var k = {};
+    [].forEach.call(w.querySelectorAll('[data-koszt-pole]'), function(i){ k[i.dataset.kosztPole] = i.value; });
+    if(k.procent !== '' || k.promo !== '') wpisane++;
+    koszty[w.dataset.koszt] = k;
+  });
+  przycisk.disabled = true;
+  try {
+    var r = await fetch('/panel/api/koszty', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({koszty: koszty})});
+    var d = await r.json();
+    if(!r.ok || !d.ok) throw new Error();
+    var ile = Object.keys(d.koszty).length;
+    info.textContent = ile < wpisane
+      ? 'Zapisano ' + ile + ' z ' + wpisane + ' \u2014 popraw pozosta\u0142e: % taniej do 99, % dok\u0142adany do 500.'
+      : 'Zapisano. Zobaczysz to po otwarciu wyceny.';
+  } catch(e) {
+    info.textContent = 'Nie uda\u0142o si\u0119 zapisa\u0107. Spr\u00f3buj jeszcze raz.';
+  }
+  przycisk.disabled = false;
 }
 
 
@@ -3123,6 +3202,7 @@ document.addEventListener('click', function(e){
       });
     return;
   }
+  if(e.target.id === 'koszty-zapisz'){ zapiszKoszty(e.target); return; }
   if(e.target.id === 'stawki-test'){
     fetch('/panel/api/test').then(function(r){ return r.json(); }).then(function(d){
       if(d.link) window.open(d.link, '_blank', 'noopener');

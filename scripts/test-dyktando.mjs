@@ -509,17 +509,16 @@ test('WORKER: trasa dyktanda istnieje po obu stronach i jest za bramką', () => 
 
 test('WORKER: wycena testowa (leadId 0) nadal NIE może niczego zapisać', () => {
   /*
-   * Dopuszczenie leadId 0 jest wyłącznie dla dyktanda (nic nie zapisuje).
+   * Dopuszczenie leadId 0 jest wyłącznie dla tras, które nic nie zapisują.
    * Gdyby wyciekło na trasy zapisujące, „wycena testowa" zaczęłaby
    * dopisywać oferty do nieistniejącej karty.
    */
   const worker = zrodlo('worker/worker.template.js');
   assert.match(worker, /if \(!Number\.isFinite\(id\) \|\| id < 0 \|\| \(id === 0 && !dopuscTestowa\)\) return false;/);
-  assert.equal(
-    (worker.match(/tokenWlasciciela\(env, [^)]*, true\)/g) || []).length,
-    1,
-    'tryb testowy dopuszczony na więcej niż jednej trasie'
-  );
+  // Od 23.12.2026 druga trasa tylko do odczytu: /koszt-plyty.
+  const zTestowa = [...worker.matchAll(/async function (\w+)\([^)]*\) \{(?:(?!\nasync function |\nfunction )[\s\S])*?tokenWlasciciela\(env, [^)]*, true\)/g)].map((m) => m[1]);
+  assert.deepEqual(zTestowa, ['obsluzDyktando', 'obsluzKosztPlyty'], 'tryb testowy dopuszczony na innej trasie');
+  assert.equal((worker.match(/tokenWlasciciela\(env, [^)]*, true\)/g) || []).length, 2);
 });
 
 test('WORKER: rozpoznawanie chodzi po schemacie, nie po prośbie w prompcie', () => {

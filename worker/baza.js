@@ -19,6 +19,7 @@
 // i formularz mają pokazywać dokładnie to samo. Patrz src/app/termin.js.
 import { znanyTermin } from '../src/app/termin.js';
 import { znanyKanal } from '../src/app/kontakt-telefon.js';
+import { oczyscKoszty } from '../src/app/koszt-plyty.js';
 
 /** Lejek sprzedaży. Kolejność ma znaczenie — w tej kolejności stoją w panelu. */
 export const STATUSY = [
@@ -1169,6 +1170,28 @@ export async function zapiszMeta(baza, klucz, wartosc) {
     )
     .bind(klucz, String(wartosc))
     .run();
+}
+
+/*
+ * KOSZT PŁYT (23.12.2026) — procenty, z których edytor właściciela liczy,
+ * ile Dawid płaci dostawcy. TAJEMNICA HANDLOWA, dlatego osobny wpis w `meta`,
+ * a nie tabela `ustawienia`: tamtą czyta publiczna trasa /ustawienia.
+ */
+const KLUCZ_KOSZTOW = 'koszt-plyt';
+
+export async function odczytajKosztyPlyt(env) {
+  try {
+    return oczyscKoszty(JSON.parse((await odczytajMeta(env.BAZA, KLUCZ_KOSZTOW)) || '{}'));
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    return {};
+  }
+}
+
+export async function zapiszKosztyPlyt(env, surowe) {
+  const koszty = oczyscKoszty(surowe);
+  await zapiszMeta(env.BAZA, KLUCZ_KOSZTOW, JSON.stringify(koszty));
+  return koszty;
 }
 
 /**
