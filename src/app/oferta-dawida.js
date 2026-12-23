@@ -2067,15 +2067,17 @@ function wierszeKosztu(stan, w, oferta, odswiezBlok) {
     return [h('p', { class: 'form-nota', style: 'margin:8px 0 0' }, powod), siatka];
   }
 
-  const ofertaNetto = oferta.razem / (1 + (w.stawkaVat ?? 0));
+  // Dawid kupuje z VAT 23%, a sprzedaje zwykle z 8% — porównujemy netto z netto.
+  const vat = w.stawkaVat ?? 0;
+  const ofertaNetto = oferta.razem / (1 + vat);
   const naMateriale = k.klientNetto - k.netto;
   return [
     wiersz(
       'Płacisz za materiał',
-      `${liczba(k.m2, 2)} m² × ${zl(k.nettoM2)} netto · z VAT ${zl(k.brutto)}`,
+      `${liczba(k.m2, 2)} m² × ${zl(k.nettoM2)} netto · z VAT 23%: ${zl(k.brutto)}`,
       `${zl(k.netto)} netto`
     ),
-    wiersz('Materiał w cenniku dla klienta', `różnica: ${zl(naMateriale)} netto`, `${zl(k.klientNetto)} netto`),
+    wiersz('Materiał w cenniku dla klienta', `z VAT ${Math.round(vat * 100)}%: ${zl(k.klientNetto * (1 + vat))} · zostaje na materiale: ${zl(naMateriale)} netto`, `${zl(k.klientNetto)} netto`),
     wiersz(
       'Zostaje z oferty po zapłaceniu za płytę',
       `oferta ${zl(ofertaNetto)} netto, po upustach · z tego jeszcze robocizna, dojazd i reszta kosztów`,

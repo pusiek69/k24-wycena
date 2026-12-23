@@ -44,6 +44,14 @@ test('oba sposoby liczenia dają cenę zakupu netto za kupione płyty', () => {
   blisko(upust.netto, netto * 0.8);
 });
 
+test('przykład Dawida: zakup 1000 netto = 1230 z VAT, klient 1300 netto = 1404 z VAT', () => {
+  const w = { ok: true, m2Platne: 1, materialBrutto: 1404, stawkaVat: 0.08, pozycje: [] };
+  const k = policzKosztPlyty(w, { slug: 'dekton', koszty: oczyscKoszty({ dekton: { procent: 30 } }) });
+  blisko(k.netto, 1000);
+  blisko(k.brutto, 1230);
+  blisko(k.klientNetto - k.netto, 300);
+});
+
 test('koszt nie zależy od stawki VAT klienta', () => {
   const koszty = oczyscKoszty({ technistone: { sposob: 'dodaje', procent: 25 } });
   const a = policzKosztPlyty(wycena('technistone', { dostawa: 'montaz' }), { slug: 'technistone', koszty });
