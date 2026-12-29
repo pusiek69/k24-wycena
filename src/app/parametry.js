@@ -125,11 +125,14 @@ function opcjeParapetu(odbior, zewnetrzny) {
 
 /**
  * Zdanie „W cenie: …" nad formularzem kontaktowym. Parapet nie ma zlewu ani
- * płyty grzewczej, więc nie wolno mu ich obiecywać (29.12.2026).
+ * płyty grzewczej, a łazienka ma umywalkę zamiast zlewu i też nie ma płyty —
+ * nie wolno obiecywać tego, czego nie robimy (29.12.2026).
  */
 export function opisWCenie(w) {
   const praca = toParapet(w?.opcje?.pomieszczenie)
     ? 'docięcie i polerowanie krawędzi'
+    : toLazienka(w?.opcje?.pomieszczenie)
+    ? 'obróbka, wycięcie pod umywalkę'
     : 'obróbka, wycięcie pod zlew i płytę grzewczą';
   return `W cenie: ${praca}${w?.odbiorWlasny ? ' (bez montażu — odbiór własny)' : ', montaż'}`;
 }

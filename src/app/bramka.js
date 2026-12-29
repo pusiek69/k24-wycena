@@ -10,7 +10,7 @@ import { rodzajMaterialu } from '../engine/alternatywy.js';
 import { TERMINY } from './termin.js';
 import { KANALY, potwierdzenie } from './kontakt-telefon.js';
 import { odcinekDoZapisu } from './etykiety-odcinkow.js';
-import { opisWCenie } from './parametry.js';
+import { opisWCenie, toParapet } from './parametry.js';
 
 /**
  * BRAMKA KONTAKTOWA
@@ -405,7 +405,7 @@ function naBase64(plik) {
 function etykietaWyceny(w) {
   return w.materialDoUstalenia
     ? 'koszt obróbki i montażu'
-    : `blat ${w.firma.nazwa}${w.dekor ? ' ' + w.dekor : ''}`;
+    : `${toParapet(w.opcje?.pomieszczenie) ? 'parapet' : 'blat'} ${w.firma.nazwa}${w.dekor ? ' ' + w.dekor : ''}`;
 }
 
 /**

@@ -229,12 +229,15 @@ test('powrót do pierwszego pytania stoi przed ogólnym „pomieszczenie:"', () 
   assert.ok(czat.indexOf("wartosc === 'pomieszczenie:wstecz'") < czat.indexOf("wartosc.startsWith('pomieszczenie:')"));
 });
 
-test('formularz przed ceną: parapet bez zlewu i płyty, blat co do znaku jak dotąd', () => {
+test('formularz przed ceną: parapet i łazienka bez płyty grzewczej, kuchnia jak dotąd', () => {
   const parapet = licz(PARAPETY, opcjeZeSzczegolow({}, 'parapet'));
   assert.equal(opisWCenie(parapet), 'W cenie: docięcie i polerowanie krawędzi, montaż');
   const odbior = licz(PARAPETY, opcjeZeSzczegolow({ odbior: true }, 'parapet'));
   assert.equal(opisWCenie(odbior), 'W cenie: docięcie i polerowanie krawędzi (bez montażu — odbiór własny)');
   const kuchnia = licz([{ gl: 60, dl: 300 }], opcjeZeSzczegolow({ otwory: 1 }, 'kuchnia'));
   assert.equal(opisWCenie(kuchnia), 'W cenie: obróbka, wycięcie pod zlew i płytę grzewczą, montaż');
+  const lazienka = licz([{ gl: 55, dl: 120 }], opcjeZeSzczegolow({ otwory: 1 }, 'lazienka'));
+  assert.equal(opisWCenie(lazienka), 'W cenie: obróbka, wycięcie pod umywalkę, montaż');
+  assert.match(zrodlo('src/app/bramka.js'), /toParapet\(w\.opcje\?\.pomieszczenie\) \? 'parapet' : 'blat'/);
   assert.match(zrodlo('src/app/bramka.js'), /h\('li', \{\}, opisWCenie\(w\)\)/);
 });
