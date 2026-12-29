@@ -51,6 +51,8 @@ import { bezCenJednostkowych } from './oferta-detal.js';
 import { kartaOferty } from './oferta-widok.js';
 import { widokRozrysu, elementyZOdcinkow, podpisWyceny } from './rozrys.js';
 import { czyParapet } from '../engine/slowa.js';
+import { sztuki, MAKS_SZTUK } from '../engine/pakowanie.js';
+import { opisOdcinkow as opisZWyceny } from './wynik-widok.js';
 import { SZYBKIE_ODPOWIEDZI, doklejSzablon } from './szybkie-odpowiedzi.js';
 import { rozrysuj } from '../engine/nesting.js';
 import { doUkladu } from './rozkroj-reczny.js';
@@ -113,6 +115,7 @@ export function uruchomOferteDawida(root, paczka) {
       gl: Number(o.gl),
       dl: Number(o.dl),
       etykieta: czystaEtykieta(o.etykieta),
+      szt: sztuki(o.szt),
     })),
     opcje: { ...(p.opcje || {}) },
     /*
@@ -911,7 +914,8 @@ function blokDodatkow(stan, firma, odswiez) {
   );
 }
 
-const opisOdcinkow = (odcinki) => odcinki.map(opisOdcinkaZWymiarem).join(' + ') + ' cm';
+/** Ten sam zapis co na karcie klienta: „25×150 cm — 3 szt.". */
+const opisOdcinkow = (odcinki) => opisZWyceny({ odcinki });
 
 /**
  * Zdjęcie rozrysu do oferty.
@@ -1181,6 +1185,12 @@ function rysuj(box, stan, paczka) {
                 'aria-label': 'długość', placeholder: 'dług.',
                 onchange: (e) => ((o.dl = Number(e.target.value)), delete o.zGlosu, odswiez()),
               }),
+              h('input', {
+                type: 'number', inputmode: 'numeric', value: sztuki(o.szt), min: '1', max: String(MAKS_SZTUK),
+                class: 'od-sztuki', 'aria-label': 'liczba sztuk',
+                onchange: (e) => ((o.szt = sztuki(e.target.value)), odswiez()),
+              }),
+              h('span', { class: 'mini' }, 'szt.'),
               stan.odcinki.length > 1
                 ? h('button', { class: 'link-btn', type: 'button', onclick: () => (stan.odcinki.splice(i, 1), odswiez()) }, '✕')
                 : null

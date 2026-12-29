@@ -80,10 +80,10 @@ test('kreator: materiał, kolekcje, wymiary i szczegóły bez blatu, kuchni i ga
     ...['konglomerat', 'spiek', 'naturalny'].map((r) => m.pomocnikMaterial(nic, r, { plyty: [], pomieszczenie: 'parapet' })),
     m.pomocnikWymiary(nic, 'parapet'),
     ...m.FIRMY.map((f) =>
-      m.pomocnikSzczegoly(nic, 'parapet', { grubosci: ['12', '20'], domyslna: '20', opisy: f.opisGrubosci || {} })
+      m.pomocnikSzczegoly(nic, 'parapet', { grubosci: ['12', '20'], domyslna: '20', opisy: f.opisGrubosci || {}, rodzaj: 'konglomerat' })
     ),
     ...m.FIRMY.map((f) =>
-      m.pomocnikSzczegoly(nic, 'parapet', { grubosci: ['12', '20'], domyslna: '12', opisy: f.opisGrubosci || {} })
+      m.pomocnikSzczegoly(nic, 'parapet', { grubosci: ['12', '20'], domyslna: '12', opisy: f.opisGrubosci || {}, rodzaj: 'spiek' })
     ),
   ];
   for (const k of kroki) {

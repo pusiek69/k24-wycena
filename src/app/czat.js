@@ -935,7 +935,7 @@ export function uruchomCzat(root, akcje = {}) {
     if (!firma || firma.trybCeny === 'reczna' || !firma.dekory?.[stan.dekor]) return {};
     const grubosci = grubosciDekoru(firma, stan.dekor);
     if (grubosci.length < 2) return {};
-    return { grubosci, domyslna: gruboscDomyslna(firma, stan.dekor), opisy: firma.opisGrubosci || {} };
+    return { grubosci, domyslna: gruboscDomyslna(firma, stan.dekor), opisy: firma.opisGrubosci || {}, rodzaj: rodzajMaterialu(firma) };
   }
 
   /** Kliknięcie w pomocniku = wysłana wiadomość + przejście do kolejnego kroku. */

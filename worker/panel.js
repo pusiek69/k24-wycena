@@ -3065,7 +3065,8 @@ function odcinkiHtml(w){
   if(!nazwane.length) return '';
   var opis = odc.map(function(o){
     var e = String(o.etykieta || '').trim();
-    var wym = Math.round(Number(o.gl) || 0) + '×' + Math.round(Number(o.dl) || 0);
+    var ile = Math.floor(Number(o.szt)) || 1;
+    var wym = Math.round(Number(o.gl) || 0) + '×' + Math.round(Number(o.dl) || 0) + (ile > 1 ? ' (' + ile + ' szt.)' : '');
     return e ? e + ': ' + wym : wym;
   }).join(' · ');
   return '<br><span class="mini">Elementy: ' + esc(opis) + ' cm</span>';

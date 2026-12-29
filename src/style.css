@@ -996,6 +996,7 @@ footer { border-top: 1px solid var(--line); padding: 26px 0 40px; }
 }
 .od-odcinek { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
 .od-odcinek input { max-width: 120px; }
+.od-odcinek input.od-sztuki { max-width: 64px; }
 .od-odcinek-blok { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px dashed var(--line); }
 .od-odcinek-blok:last-of-type { border-bottom: 0; }
 .od-etykieta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

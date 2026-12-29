@@ -88,6 +88,25 @@ export function granitZWyprzedazy(p) {
   return /(^|[^\p{L}])granit/u.test(nazwa) && !nazwa.includes('kwarco');
 }
 
+/**
+ * STANDARDOWA GRUBOŚĆ PARAPETU (Dawid, 29.12.2026): konglomerat i kamień
+ * naturalny 2–3 cm, spiek 12 lub 20 mm. To opis pod przyciskiem grubości —
+ * cennik i grubość domyślna się od tego nie zmieniają.
+ */
+const STANDARD_GRUBOSCI = {
+  konglomerat: { mm: [20, 30], opis: '20 lub 30 mm (2–3 cm)' },
+  naturalny: { mm: [20, 30], opis: '20 lub 30 mm (2–3 cm)' },
+  spiek: { mm: [12, 20], opis: '12 lub 20 mm' },
+};
+
+export function opisGrubosciParapetu(rodzaj, grubosc) {
+  const s = STANDARD_GRUBOSCI[rodzaj];
+  if (!s) return '';
+  return s.mm.includes(Number(grubosc))
+    ? `${s.opis} — standard na parapet`
+    : `${grubosc} mm to grubość niestandardowa. Standard na parapet: ${s.opis}`;
+}
+
 /** Zdanie do `w.ostrzezenia` gotowej wyceny albo null. */
 export function notaParapetu(w) {
   const o = w?.opcje || {};

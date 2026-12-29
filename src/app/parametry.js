@@ -232,13 +232,20 @@ function liczbaOtworow(params) {
   return 1;
 }
 
-/** „Wymiary blatu: 60×300 cm, 60×180 cm." → [{gl:60,dl:300},{gl:60,dl:180}] */
+/**
+ * „Wymiary blatu: 60×300 cm, 60×180 cm." → [{gl:60,dl:300},{gl:60,dl:180}]
+ *
+ * „Parapet 25×150 cm — 3 szt." niesie też liczbę sztuk: z tej ścieżki liczy
+ * wycena zapasowa, gdy asystent milczy, i bez niej klient dostałby kwotę
+ * za jeden parapet.
+ */
 export function odczytajWymiary(wiadomosc) {
   const wynik = [];
-  const wzor = /(\d{2,3})\s*[×x]\s*(\d{2,4})/g;
+  const wzor = /(\d{2,3})\s*[×x]\s*(\d{2,4})(?:\s*cm)?(?:\s*[,—–-]?\s*(\d{1,2})\s*szt)?/g;
   let m;
   while ((m = wzor.exec(String(wiadomosc))) !== null) {
-    wynik.push({ gl: Number(m[1]), dl: Number(m[2]) });
+    const ile = sztuki(m[3]);
+    wynik.push({ gl: Number(m[1]), dl: Number(m[2]), ...(ile > 1 ? { szt: ile } : {}) });
   }
   return wynik;
 }

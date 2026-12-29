@@ -23,6 +23,7 @@ import { rozrysuj, DOMYSLNY_RZAZ_MM, DOMYSLNY_MARGINES_MM } from '../engine/nest
 import { svgPlyty, tytulPlyty, mm, naM2 } from './rozrys-svg.js';
 import { podpisOdcinka, etykietaOdcinka } from './etykiety-odcinkow.js';
 import { slowa } from '../engine/slowa.js';
+import { sztuki } from '../engine/pakowanie.js';
 import {
   zUkladu,
   doUkladu,
@@ -391,7 +392,13 @@ export function podpisWyceny(odcinki) {
    * i Dawid wysłałby klientowi rysunek ze starym podpisem.
    */
   return JSON.stringify(
-    (odcinki || []).map((o) => [Number(o.gl) || 0, Number(o.dl) || 0, etykietaOdcinka(o)])
+    // Sztuki dopisujemy dopiero od dwóch — podpisy zapisanych rozrysów zostają ważne.
+    (odcinki || []).map((o) => [
+      Number(o.gl) || 0,
+      Number(o.dl) || 0,
+      etykietaOdcinka(o),
+      ...(sztuki(o.szt) > 1 ? [sztuki(o.szt)] : []),
+    ])
   );
 }
 
@@ -662,10 +669,11 @@ export function elementyZOdcinkow(odcinki, pomieszczenie) {
       id: `blat-${i + 1}`,
       // Podpis Dawida („Wyspa") wygrywa z numerem — to on trafia na rysunek
       // rozkroju i do tabeli elementów. Bez podpisu zostaje „Blat N".
-      nazwa: podpisOdcinka(o, slowa(pomieszczenie)(`Blat ${i + 1}`)),
+      // Rozkrój dopisuje do nazwy numer sztuki — „Blat 1" ma dać „Blat 1, szt. 2", nie „Blat 1 2".
+      nazwa: podpisOdcinka(o, slowa(pomieszczenie)(`Blat ${i + 1}`)).replace(/\d$/, (c) => (sztuki(o.szt) > 1 ? `${c}, szt.` : c)),
       szer: Math.round(Number(o.dl) * 10),
       gl: Math.round(Number(o.gl) * 10),
-      ilosc: 1,
+      ilosc: sztuki(o.szt),
     }));
 }
 

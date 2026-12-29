@@ -636,7 +636,7 @@ test('EDYTOR: znacznik „z głosu" nie wchodzi do zapisanej oferty', () => {
    * w JSON-ie każdej wyceny zrobionej głosem — bez żadnego powodu.
    */
   const e = zrodlo('src/app/etykiety-odcinkow.js');
-  assert.match(e, /return \{ gl: odcinek\.gl, dl: odcinek\.dl, \.\.\.\(e \? \{ etykieta: e \} : \{\}\) \};/);
+  assert.match(e, /return \{ gl: odcinek\.gl, dl: odcinek\.dl, \.\.\.\(e \? \{ etykieta: e \} : \{\}\), \.\.\.\(ile > 1 \? \{ szt: ile \} : \{\}\) \};/);
 });
 
 

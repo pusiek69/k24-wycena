@@ -3,7 +3,7 @@ import { poprzednieWymiary, zapomnijWymiary, opisWymiarow } from './pamiec-wymia
 import { opcjaDostepna, wariantyDostepne } from '../engine/opcje-dekoru.js';
 import { FIRMY, grubosciDekoru, cenaWpisu } from '../firms/index.js';
 import { wycen } from '../engine/wycena.js';
-import { upakuj, opisPlyt } from '../engine/pakowanie.js';
+import { upakuj, opisPlyt, sztuki } from '../engine/pakowanie.js';
 import { zdarzenie } from '../analytics/zdarzenia.js';
 import { bramkaWyceny } from './bramka.js';
 import {
@@ -383,7 +383,11 @@ export function krokWymiary(stan, a) {
         class: 'btn', type: 'button',
         onclick: () => {
           stan.odcinki.length = 0;
-          for (const o of pamiec.odcinki) stan.odcinki.push({ gl: o.gl, dl: o.dl, ...(o.etykieta ? { etykieta: o.etykieta } : {}) });
+          // Ten kreator nie ma pola „sztuki" — kilka sztuk pokazujemy jako
+          // osobne odcinki, żeby liczba była widoczna i dało się ją poprawić.
+          for (const o of pamiec.odcinki)
+            for (let i = 0; i < sztuki(o.szt); i++)
+              stan.odcinki.push({ gl: o.gl, dl: o.dl, ...(o.etykieta ? { etykieta: o.etykieta } : {}) });
           pamiecPasek?.remove();
           rysujOdcinki();
           odswiez();

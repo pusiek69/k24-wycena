@@ -33,10 +33,7 @@ export function slowaParapetu(tekst) {
       if (slowo === slowo.toUpperCase()) return przed + nowe.toUpperCase();
       return przed + (slowo[0] === slowo[0].toUpperCase() ? 'P' + nowe.slice(1) : nowe);
     })
-    // Opisy grubości mówią też o wyspach, a parapet wchodzi w okno, nie w zabudowę.
-    .replace(/pod wyspy i grube krawędzie/g, 'pod grube krawędzie')
-    .replace(/pod duże wyspy/g, 'na szerokie parapety')
-    .replace(/do zabudowy$/g, 'do wnęki okiennej')
+    // Parapet nie wchodzi w zabudowę, tylko w okno.
     .replace(/dopasowanie do zabudowy/g, 'dopasowanie do okna');
 }
 

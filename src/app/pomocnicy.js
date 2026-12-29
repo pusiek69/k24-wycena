@@ -22,7 +22,7 @@ import { czyParapet, slowa } from '../engine/slowa.js';
 import { podlaczPodglad, elementyWzoru } from './podglad-wzoru.js';
 import { grupujPoKolorze } from './kolory-dekorow.js';
 import { sztuki, MAKS_SZTUK } from '../engine/pakowanie.js';
-import { ZASADA_PARAPETU, TYLKO_GRANIT, POPULARNE_GRANITY } from './parapet-materialy.js';
+import { ZASADA_PARAPETU, TYLKO_GRANIT, POPULARNE_GRANITY, opisGrubosciParapetu } from './parapet-materialy.js';
 
 /**
  * POMOCNICY — kreator wtopiony w rozmowę.
@@ -915,8 +915,8 @@ export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia', grubosc = {
    * Grubość — tylko przy kilku do wyboru. Podpowiedź pod przyciskami mówi
    * słowami z cennika, czym się różnią (np. „12 mm — standard na blat").
    */
-  const opisyGrubosci = grubosc.opisy || {};
-  const podpowiedzGrubosci = h('span', { class: 'pom-podpowiedz' }, slowa(pomieszczenie)(opisyGrubosci[wybor.grubosc] || ''));
+  const opisGrubosci = (g) => (parapet ? opisGrubosciParapetu(grubosc.rodzaj, g) : (grubosc.opisy || {})[g] || '');
+  const podpowiedzGrubosci = h('span', { class: 'pom-podpowiedz' }, opisGrubosci(wybor.grubosc));
   const gruboscGrupa = zGruboscia
     ? h(
         'div',
@@ -935,7 +935,7 @@ export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia', grubosc = {
                   wybor.grubosc = g;
                   [...e.target.parentElement.children].forEach((b) => b.classList.remove('sel'));
                   e.target.classList.add('sel');
-                  podpowiedzGrubosci.textContent = slowa(pomieszczenie)(opisyGrubosci[g] || '');
+                  podpowiedzGrubosci.textContent = opisGrubosci(g);
                 },
               },
               `${g} mm`

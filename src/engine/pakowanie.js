@@ -109,8 +109,10 @@ export function upakuj(odcinki, plyta, opcje = {}) {
    * Bez `szt` powstaje dokładnie jedna formatka, czyli stan sprzed 7.12.2026.
    */
   const czyste = (odcinki || [])
-    .flatMap((x) => {
-      const formatka = { dl: Math.max(x?.dl || 0, x?.gl || 0), gl: Math.min(x?.dl || 0, x?.gl || 0) };
+    .flatMap((x, pozycja) => {
+      // `pozycja` wskazuje wiersz z listy klienta: przy kilku sztukach numer
+      // formatki to nie numer odcinka i mail podpisywał kawałki cudzą nazwą.
+      const formatka = { pozycja, dl: Math.max(x?.dl || 0, x?.gl || 0), gl: Math.min(x?.dl || 0, x?.gl || 0) };
       return Array.from({ length: sztuki(x?.szt) }, () => ({ ...formatka }));
     })
     .filter((x) => x.dl > 0 && x.gl > 0);
@@ -141,7 +143,8 @@ function ulozWszystko(czyste, { szerMm, wysMm, marginesMm, rzazMm, rotacja, plyt
   let mb = 0;
   let laczenia = 0;
 
-  for (const [nr, odc] of czyste.entries()) {
+  for (const odc of czyste) {
+    const nr = odc.pozycja;
     m2Blatu += (odc.dl * odc.gl) / 10000;
     mb += odc.dl / 100;
 
