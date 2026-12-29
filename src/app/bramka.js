@@ -10,6 +10,7 @@ import { rodzajMaterialu } from '../engine/alternatywy.js';
 import { TERMINY } from './termin.js';
 import { KANALY, potwierdzenie } from './kontakt-telefon.js';
 import { odcinekDoZapisu } from './etykiety-odcinkow.js';
+import { opisWCenie } from './parametry.js';
 
 /**
  * BRAMKA KONTAKTOWA
@@ -283,13 +284,7 @@ function formularzBramki(w, box, opcje) {
       { class: 'bramka-lista' },
       h('li', {}, `Materiał: ${w.firma.nazwa}${w.dekor ? ' · ' + w.dekor : ''}`),
       h('li', {}, `Wymiary: ${opisOdcinkow(w)} (${liczba(w.pak.mb)} m.b.)`),
-      h(
-        'li',
-        {},
-        w.odbiorWlasny
-          ? 'W cenie: obróbka, wycięcie pod zlew i płytę grzewczą (bez montażu — odbiór własny)'
-          : 'W cenie: obróbka, wycięcie pod zlew i płytę grzewczą, montaż'
-      )
+      h('li', {}, opisWCenie(w))
     ),
     form
   );

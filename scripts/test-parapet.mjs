@@ -20,6 +20,7 @@ import {
   opcjeZeSzczegolow,
   opcjeZParametrow,
   odczytajSzczegoly,
+  opisWCenie,
   toParapet,
   toLazienka,
 } from '../src/app/parametry.js';
@@ -226,4 +227,14 @@ test('blokada niegranitu stoi na każdej ścieżce wyceny', () => {
 
 test('powrót do pierwszego pytania stoi przed ogólnym „pomieszczenie:"', () => {
   assert.ok(czat.indexOf("wartosc === 'pomieszczenie:wstecz'") < czat.indexOf("wartosc.startsWith('pomieszczenie:')"));
+});
+
+test('formularz przed ceną: parapet bez zlewu i płyty, blat co do znaku jak dotąd', () => {
+  const parapet = licz(PARAPETY, opcjeZeSzczegolow({}, 'parapet'));
+  assert.equal(opisWCenie(parapet), 'W cenie: docięcie i polerowanie krawędzi, montaż');
+  const odbior = licz(PARAPETY, opcjeZeSzczegolow({ odbior: true }, 'parapet'));
+  assert.equal(opisWCenie(odbior), 'W cenie: docięcie i polerowanie krawędzi (bez montażu — odbiór własny)');
+  const kuchnia = licz([{ gl: 60, dl: 300 }], opcjeZeSzczegolow({ otwory: 1 }, 'kuchnia'));
+  assert.equal(opisWCenie(kuchnia), 'W cenie: obróbka, wycięcie pod zlew i płytę grzewczą, montaż');
+  assert.match(zrodlo('src/app/bramka.js'), /h\('li', \{\}, opisWCenie\(w\)\)/);
 });
