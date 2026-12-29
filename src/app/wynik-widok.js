@@ -16,8 +16,12 @@ import {
 import { zdarzenie } from '../analytics/zdarzenia.js';
 import { NOTA_ODBIOR } from '../firms/_domyslne.js';
 import { opisOdcinkaZWymiarem } from './etykiety-odcinkow.js';
+import { czyParapet, slowa } from '../engine/slowa.js';
 
 const TEL = '796 991 128';
+
+/** Zdania karty: przy parapecie mówią o parapecie, nie o blacie. */
+const slowaWyceny = (w) => slowa(w.opcje?.pomieszczenie);
 
 /** „8%" albo „23%" — bez ułamków, bo stawki są całkowite. */
 function procentVat(w) {
@@ -48,8 +52,10 @@ function notaVat(w) {
         ]
       : [
           h('b', {}, 'Stawka VAT 23%'),
-          ' — przy odbiorze własnym sprzedajemy sam blat, bez usługi montażu. ' +
-            'Blat z montażem w mieszkaniu objęty jest stawką 8%.',
+          slowaWyceny(w)(
+            ' — przy odbiorze własnym sprzedajemy sam blat, bez usługi montażu. ' +
+              'Blat z montażem w mieszkaniu objęty jest stawką 8%.'
+          ),
         ]
   );
 }
@@ -93,7 +99,9 @@ export function kartaWyceny(w, ustawienia = {}) {
         : [
             'Wycena orientacyjna na podstawie podanych wymiarów. ',
             h('b', {}, 'Ostateczną cenę potwierdzamy po bezpłatnym pomiarze'),
-            ' — przy nietypowych kształtach, wyspach i blatach łączonych może się różnić.',
+            czyParapet(w.opcje?.pomieszczenie)
+              ? ' — przy nietypowych kształtach i parapetach łączonych może się różnić.'
+              : ' — przy nietypowych kształtach, wyspach i blatach łączonych może się różnić.',
           ]
     ),
     notaVat(w),
@@ -166,6 +174,7 @@ function zajawkaPolowka(w, prop, propozycje, box, rodzaj) {
   // Format z rozkroju, nie domyślny firmowy — zdanie mówi klientowi
   // konkretny wymiar płyty, więc musi to być TA płyta, z której tniemy.
   const p = w.plyta || w.firma.plyta;
+  const s = slowaWyceny(w);
 
   return h(
     'div',
@@ -191,9 +200,9 @@ function zajawkaPolowka(w, prop, propozycje, box, rodzaj) {
           `${alt.firma.nazwa} · ${alt.dekor}`,
           alt.promo ? h('span', { class: 'alt-promo' }, '★ promocja') : null,
           ` — ${w.firma.nazwa} sprzedajemy tylko w całych płytach ` +
-            `${liczbaCm(p.w)} × ${liczbaCm(p.h)} cm, a Pana/Pani blat to ` +
+            `${liczbaCm(p.w)} × ${liczbaCm(p.h)} cm, a Pana/Pani ${s('blat')} to ` +
             `${liczba(w.pak.m2Blatu)} m². Tutaj wystarczy pół płyty ` +
-            'i płaci Pan/Pani za materiał, który faktycznie idzie na blat.'
+            s('i płaci Pan/Pani za materiał, który faktycznie idzie na blat.')
         )
       ),
       h(
@@ -486,7 +495,7 @@ function blokUslug(w) {
       h(
         'div',
         { class: 'blok-opis' },
-        h('div', {}, opisPrac(w.odbiorWlasny)),
+        h('div', {}, opisPrac(w.odbiorWlasny, czyParapet(w.opcje?.pomieszczenie))),
         r.gratisy.length
           ? h('div', { class: 'w-cenie-lbl' }, 'W tym gratis: ' + r.gratisy.join(', ').toLowerCase())
           : null
@@ -576,13 +585,13 @@ function ostrzezenia(w) {
     'div',
     { class: 'uwaga' },
     h('b', {}, 'Warto wiedzieć: '),
-    h('ul', {}, lista.map((u) => h('li', {}, u)))
+    h('ul', {}, lista.map((u) => h('li', {}, slowaWyceny(w)(u))))
   );
 }
 
 export function opisOdcinkow(w) {
   const o = (w.odcinki || []).filter((x) => x.dl > 0 && x.gl > 0);
-  if (!o.length) return 'blat';
+  if (!o.length) return slowaWyceny(w)('blat');
   /*
    * Z podpisami: „Wyspa: 90×200 + Fartuch: 6×240 cm". Wymiary zostają
    * na swoim miejscu — podpis mówi, KTÓRY to blat, a nie ile mierzy.

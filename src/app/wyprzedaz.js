@@ -13,6 +13,7 @@
 import { kluczDekoru } from './wyprzedaz-klucz.js';
 import { FIRMY, firmaWgSlug } from '../firms/index.js';
 import { wycen } from '../engine/wycena.js';
+import { slowa } from '../engine/slowa.js';
 import { tylkoGranit, granitZWyprzedazy } from './parapet-materialy.js';
 
 /** Slug pseudo-firmy. Musi być stały — kreator porównuje po nim `stan.firma`. */
@@ -331,12 +332,13 @@ export function firmaDlaPlyty(plyty, dekor) {
  *
  * @param {object} plyta   pozycja wyprzedaży
  * @param {number} plytPotrzeba  ile płyt wyszło z rozkroju
+ * @param {string} pomieszczenie  przy parapecie zdanie mówi o parapecie
  */
-export function brakuje(plyta, plytPotrzeba) {
+export function brakuje(plyta, plytPotrzeba, pomieszczenie) {
   if (!plyta) return null;
   const potrzeba = Math.ceil(Number(plytPotrzeba) || 0);
   if (potrzeba <= Number(plyta.plytZostalo)) return null;
-  return (
+  return slowa(pomieszczenie)(
     `Ten blat wymaga ${potrzeba} ${formaPlyty(potrzeba)}, a z tej wyprzedaży ` +
     `${plyta.plytZostalo === 1 ? 'została 1 płyta' : `zostało ${plyta.plytZostalo} ${formaPlyty(plyta.plytZostalo)}`}. ` +
     'Prosimy o kontakt — dobierzemy materiał albo sprawdzimy, czy da się inaczej rozłożyć blat.'
@@ -364,7 +366,7 @@ export function ostrzezenieOWyprzedazy(w, plyty) {
   // Rozkrój liczy pełne płyty i ewentualną połówkę; przy wyprzedaży
   // połówki nie ma (`polowkaDozwolona: false`), ale liczymy ostrożnie.
   const potrzeba = (w.pak?.plytyPelne || 0) + (w.pak?.polowka ? 1 : 0);
-  return brakuje(plyta, potrzeba);
+  return brakuje(plyta, potrzeba, w.opcje?.pomieszczenie);
 }
 
 /**

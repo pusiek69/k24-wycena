@@ -50,6 +50,7 @@ import { gotoweStawki } from './stawki-klient.js';
 import { bezCenJednostkowych } from './oferta-detal.js';
 import { kartaOferty } from './oferta-widok.js';
 import { widokRozrysu, elementyZOdcinkow, podpisWyceny } from './rozrys.js';
+import { czyParapet } from '../engine/slowa.js';
 import { SZYBKIE_ODPOWIEDZI, doklejSzablon } from './szybkie-odpowiedzi.js';
 import { rozrysuj } from '../engine/nesting.js';
 import { doUkladu } from './rozkroj-reczny.js';
@@ -2236,12 +2237,13 @@ function przyciskRozrysu(stan, w, paczka, box) {
  * inaczej ręcznie dodane elementy znikałyby bez słowa.
  */
 function zapewnijRozrys(stan) {
-  const podpis = podpisWyceny(stan.odcinki);
+  // Zmiana blat ↔ parapet zmienia domyślne nazwy elementów na rysunku.
+  const podpis = podpisWyceny(stan.odcinki) + (czyParapet(stan.opcje?.pomieszczenie) ? '|parapet' : '');
   if (stan.rozrys && stan.rozrys.zrodlo === podpis) return;
 
   const poprzedni = stan.rozrys;
   stan.rozrys = {
-    elementy: elementyZOdcinkow(stan.odcinki),
+    elementy: elementyZOdcinkow(stan.odcinki, stan.opcje?.pomieszczenie),
     rzaz: poprzedni?.rzaz ?? stan.stawki?.rzazMm ?? DOMYSLNE.rzazMm,
     margines: poprzedni?.margines ?? stan.stawki?.marginesPlytyMm ?? DOMYSLNE.marginesPlytyMm,
     // Kamień naturalny domyślnie BEZ obrotu — rysunek musi biec zgodnie.

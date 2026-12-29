@@ -11,6 +11,7 @@ import { TERMINY } from './termin.js';
 import { KANALY, potwierdzenie } from './kontakt-telefon.js';
 import { odcinekDoZapisu } from './etykiety-odcinkow.js';
 import { opisWCenie, toParapet } from './parametry.js';
+import { slowa } from '../engine/slowa.js';
 
 /**
  * BRAMKA KONTAKTOWA
@@ -46,6 +47,9 @@ export function bramkaWyceny(w, opcje = {}) {
 }
 
 function formularzBramki(w, box, opcje) {
+  // Bez wyceny (sam kontakt) o parapecie wiemy tylko z rozmowy.
+  const pomieszczenie = w?.opcje?.pomieszczenie || opcje.pomieszczenie || '';
+  const s = slowa(pomieszczenie);
   const bledy = h('div', { class: 'form-blad', hidden: true, role: 'alert' });
   // Bez wyceny (kamień naturalny bez płyty, wzór po skończonej promocji)
   // nie ma czego pokazywać — przycisk nie może obiecywać kwoty.
@@ -54,12 +58,12 @@ function formularzBramki(w, box, opcje) {
     { class: 'btn', type: 'submit' },
     w ? 'Pokaż wycenę i wyślij mailem' : 'Wyślij zapytanie'
   );
-  const plikOpis = h('span', { class: 'plik-opis' }, 'Projekt kuchni lub zdjęcie (opcjonalnie, do 8 MB)');
+  const plikOpis = h('span', { class: 'plik-opis' }, `${toParapet(pomieszczenie) ? 'Zdjęcie okna lub projekt' : 'Projekt kuchni lub zdjęcie'} (opcjonalnie, do 8 MB)`);
   const plik = h('input', { type: 'file', accept: 'image/*,application/pdf,.pdf', hidden: true, id: 'b-plik' });
 
   plik.addEventListener('change', () => {
     const f = plik.files?.[0];
-    if (!f) return (plikOpis.textContent = 'Projekt kuchni lub zdjęcie (opcjonalnie, do 8 MB)');
+    if (!f) return (plikOpis.textContent = `${toParapet(pomieszczenie) ? 'Zdjęcie okna lub projekt' : 'Projekt kuchni lub zdjęcie'} (opcjonalnie, do 8 MB)`);
     if (f.size > MAX_PLIK) {
       plik.value = '';
       plikOpis.textContent = '⚠ Plik za duży (max 8 MB) — proszę wybrać mniejszy.';
@@ -85,7 +89,7 @@ function formularzBramki(w, box, opcje) {
        * obdzwaniania. Pole jest wymagane, ale lekkie — lista, nie pytanie
        * otwarte, więc nie wydłuża formularza o myślenie.
        */
-      wybor('termin', 'Kiedy planujesz blat? *', TERMINY)
+      wybor('termin', s('Kiedy planujesz blat? *'), TERMINY)
     ),
 
     h('label', { class: 'plik-pick', for: 'b-plik' }, plikOpis),
@@ -180,7 +184,7 @@ function formularzBramki(w, box, opcje) {
 
     const problem = sprawdz(dane);
     if (problem) {
-      bledy.textContent = problem.komunikat;
+      bledy.textContent = s(problem.komunikat);
       bledy.hidden = false;
       form.querySelector(`[name="${problem.pole}"]`)?.focus();
       return;
@@ -196,7 +200,7 @@ function formularzBramki(w, box, opcje) {
       // Zastrzeżenie materiału (np. „wycena wstępna, płyta może zejść
       // z magazynu") musi dojechać do maila, nie zostać na karcie —
       // klient wraca do wyceny właśnie w skrzynce.
-      uwaga: w?.firma?.notaKlient || '',
+      uwaga: s(w?.firma?.notaKlient || ''),
       // Link do wyboru płyty ma sens głównie w mailu: klient wraca do wyceny
       // po kilku dniach i wtedy dopiero siada do wybierania kamienia.
       linkPlyty: w?.firma?.wyborPlyty?.url || '',
@@ -204,6 +208,9 @@ function formularzBramki(w, box, opcje) {
       // co klient widzi na karcie — bez tego trzeba było odtwarzać wycenę
       // z jednozdaniowego podsumowania i transkryptu rozmowy.
       szczegoly: w?.ok ? szczegolyWyceny(w) : null,
+      // Osobno, bo zgłoszenie bez wyceny nie ma `szczegoly`, a mail i tak ma
+      // wiedzieć, czy pisać o blacie, czy o parapecie.
+      pomieszczenie,
       // Do bazy klientów: skąd klient przyszedł. Bez zgody marketingowej
       // leci samo „nieznane" — patrz app/zrodlo.js.
       zrodlo: zrodloLeada(),

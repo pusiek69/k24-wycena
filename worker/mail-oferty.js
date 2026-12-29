@@ -10,6 +10,7 @@
  */
 
 import { blokDekoru } from './zdjecie-dekoru.js';
+import { czyParapet, slowa } from '../src/engine/slowa.js';
 
 export const TEMAT_OFERTY = 'Wycena przygotowana przez Dawida Ząbka — Kamieniarstwo 24h';
 
@@ -45,7 +46,7 @@ function wariantyWMailu(o) {
     .join('');
 
   return `<div style="margin:0 0 18px;padding:14px 16px;background:#f7f5f1;border:1px solid #e4e0d6;border-radius:8px">
-      <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8a8578;margin-bottom:8px">Inne materiały — ta sama kuchnia</div>
+      <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8a8578;margin-bottom:8px">Inne materiały — ${czyParapet(o.pomieszczenie) ? 'te same parapety' : 'ta sama kuchnia'}</div>
       <table role="presentation" style="width:100%;border-collapse:collapse">${wiersze}</table>
       <p style="margin:8px 0 0;font-size:13px;color:#6d6a60">Te same wymiary i prace, inny kamień. Szczegóły pod linkiem poniżej.</p>
     </div>`;
@@ -64,12 +65,13 @@ function rozrysZajawka(o) {
   const s = r && r.statystyki;
   if (!s || !(s.plyt > 0)) return '';
 
+  const sl = slowa(o.pomieszczenie);
   const plyt = s.plyt === 1 ? '1 płyta' : `${s.plyt} płyty`;
   return `<div style="margin:0 0 18px;padding:14px 16px;background:#f7f5f1;border:1px solid #e4e0d6;border-radius:8px">
       <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8a8578;margin-bottom:6px">Rozrys płyt</div>
       <p style="margin:0;font-size:14px;line-height:1.55;color:#2b2823">
-        Pod linkiem poniżej zobaczą Państwo rysunek: jak elementy blatu układają się na płycie kamienia.
-        Ten blat wymaga <b>${plyt}</b>; powierzchnia blatu to ${liczbaPl(s.elementyM2)} m² z ${liczbaPl(s.plytM2)} m² płyt,
+        Pod linkiem poniżej zobaczą Państwo rysunek: jak elementy ${sl('blatu')} układają się na płycie kamienia.
+        Ten ${sl('blat')} wymaga <b>${plyt}</b>; powierzchnia ${sl('blatu')} to ${liczbaPl(s.elementyM2)} m² z ${liczbaPl(s.plytM2)} m² płyt,
         co daje ${liczbaPl(s.wykorzystanieProc, 1)}% wykorzystania — reszta to nieunikniony odpad przy cięciu.
       </p>
     </div>`;
@@ -111,7 +113,7 @@ export function mailOferty(imie, o, link) {
   <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e4e0d6;border-radius:12px;padding:28px">
     <p style="margin:0 0 4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8a8578">Kamieniarstwo 24h</p>
     <h1 style="margin:0 0 16px;font-size:20px">Wycena przygotowana przez Dawida Ząbka</h1>
-    <p style="margin:0 0 16px;font-size:15px;line-height:1.6">${imie ? `Pan(i) ${eskapuj(imie)} — p` : 'P'}rzygotowałem indywidualną wycenę blatu: <b>${eskapuj(o.opis || '')}</b>.</p>
+    <p style="margin:0 0 16px;font-size:15px;line-height:1.6">${imie ? `Pan(i) ${eskapuj(imie)} — p` : 'P'}rzygotowałem indywidualną wycenę ${slowa(o.pomieszczenie)('blatu')}: <b>${eskapuj(o.opis || '')}</b>.</p>
     <p style="margin:0 0 6px;font-size:15px">Kwota całkowita brutto:</p>
     <p style="margin:0 0 18px;font-size:28px;font-weight:bold">${przekreslona}${kwota}</p>
     ${gratisy ? `<ul style="margin:0 0 18px;padding-left:20px;font-size:14px">${gratisy}</ul>` : ''}

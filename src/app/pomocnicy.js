@@ -17,7 +17,8 @@ import { filtryWyprzedazy, przywrocFokus } from './wyprzedaz-filtry.js';
 import { kartaPlyty } from './wyprzedaz-karta.js';
 import { normalizujKodPlyty, doWyszukania } from './plyta-kod.js';
 import { RODZAJE_KAMIENIA, linkRodzaju } from './magazyn-linki.js';
-import { MAKS_ETYKIETA, PODPOWIEDZI_ETYKIET, czystaEtykieta } from './etykiety-odcinkow.js';
+import { MAKS_ETYKIETA, PODPOWIEDZI_ETYKIET, PODPOWIEDZI_PARAPETU, czystaEtykieta } from './etykiety-odcinkow.js';
+import { czyParapet, slowa } from '../engine/slowa.js';
 import { podlaczPodglad, elementyWzoru } from './podglad-wzoru.js';
 import { grupujPoKolorze } from './kolory-dekorow.js';
 import { sztuki, MAKS_SZTUK } from '../engine/pakowanie.js';
@@ -60,6 +61,24 @@ const RODZAJE = [
     opis: 'Każda płyta inna — wzór robi natura. Wycena po obejrzeniu konkretnego bloku.',
   },
 ];
+
+/*
+ * Te same kamienie opisane pod parapet (29.12.2026): garnki i kuchnia nic
+ * nie mówią komuś, kto wycenia parapety. Kamień naturalny zostaje bez zmian.
+ */
+const RODZAJE_PARAPETU = {
+  konglomerat: {
+    krotki: 'Równy, powtarzalny wzór na każdym parapecie.',
+    opis: 'Nie chłonie plam, łatwo go utrzymać w czystości.',
+  },
+  spiek: {
+    krotki: 'Najbardziej odporny na zarysowania i temperaturę.',
+    opis: 'Cieńszy, w dużych płytach.',
+  },
+};
+
+const doCzegoPasuje = (pomieszczenie) =>
+  czyParapet(pomieszczenie) ? 'co pasuje na Pana/Pani parapety.' : 'co pasuje do Pana/Pani kuchni.';
 
 /**
  * 0. Pomieszczenie — o co w ogóle chodzi.
@@ -201,8 +220,10 @@ const wsteczZMaterialu = (wyslij, granit) =>
  * Najpierw pytamy więc o rodzaj materiału (to klient rozumie), a dopiero
  * potem pokazujemy kolekcje z tej jednej grupy.
  */
-export function pomocnikRodzaj(wyslij) {
-  const dostepne = RODZAJE.filter((r) => FIRMY.some((f) => rodzajMaterialu(f) === r.id));
+export function pomocnikRodzaj(wyslij, pomieszczenie) {
+  const dostepne = RODZAJE.filter((r) => FIRMY.some((f) => rodzajMaterialu(f) === r.id)).map((r) =>
+    czyParapet(pomieszczenie) ? { ...r, ...RODZAJE_PARAPETU[r.id] } : r
+  );
 
   return ramka(
     { tytul: 'Jaki rodzaj kamienia?', krok: 'rodzaj' },
@@ -230,7 +251,7 @@ export function pomocnikRodzaj(wyslij) {
           onclick: () => wyslij(null, 'Nie wiem, jaki kamień wybrać — proszę doradzić.'),
         },
         h('span', { class: 'pom-karta-nazwa' }, 'Nie wiem, proszę doradzić'),
-        h('span', { class: 'pom-karta-opis' }, 'Kilka pytań i podpowiemy, co pasuje do Pana/Pani kuchni.')
+        h('span', { class: 'pom-karta-opis' }, `Kilka pytań i podpowiemy, ${doCzegoPasuje(pomieszczenie)}`)
       )
     ),
     // Wstecz z kategorii (26.10.2026): pomyłka na pierwszym pytaniu nie
@@ -252,7 +273,7 @@ export function pomocnikRodzaj(wyslij) {
  *
  * `granit` = parapet zewnętrzny; `plyty` są wtedy już przesiane do granitu.
  */
-export function pomocnikMaterial(wyslij, rodzaj, { granit = false, plyty = plytyWyprzedazy() } = {}) {
+export function pomocnikMaterial(wyslij, rodzaj, { granit = false, plyty = plytyWyprzedazy(), pomieszczenie } = {}) {
   const firmy = rodzaj ? FIRMY.filter((f) => rodzajMaterialu(f) === rodzaj) : FIRMY;
   const opisRodzaju = RODZAJE.find((r) => r.id === rodzaj);
 
@@ -322,7 +343,7 @@ export function pomocnikMaterial(wyslij, rodzaj, { granit = false, plyty = plyty
           },
           h('span', { class: 'pom-karta-nazwa' }, f.nazwa),
           h('span', { class: 'pom-karta-typ' }, granit ? 'granit' : f.typ),
-          h('span', { class: 'pom-karta-opis' }, granit ? 'Konkretna płyta granitu z magazynu.' : f.krotki)
+          h('span', { class: 'pom-karta-opis' }, granit ? 'Konkretna płyta granitu z magazynu.' : slowa(pomieszczenie)(f.krotki))
         )
       ),
       h(
@@ -333,7 +354,7 @@ export function pomocnikMaterial(wyslij, rodzaj, { granit = false, plyty = plyty
           onclick: () => wyslij(null, 'Nie wiem, którą kolekcję wybrać — proszę doradzić.'),
         },
         h('span', { class: 'pom-karta-nazwa' }, 'Nie wiem, proszę doradzić'),
-        h('span', { class: 'pom-karta-opis' }, 'Podpowiemy, co pasuje do Pana/Pani kuchni.')
+        h('span', { class: 'pom-karta-opis' }, `Podpowiemy, ${doCzegoPasuje(pomieszczenie)}`)
       )
     ),
     wsteczZMaterialu(wyslij, granit)
@@ -715,7 +736,7 @@ export function pomocnikWymiary(wyslij, pomieszczenie = 'kuchnia') {
             h('span', { class: 'pom-x', 'aria-hidden': 'true' }, '\u00d7'),
             pole('D\u0142ugo\u015b\u0107', 'np. 300', o.dl, (v) => (o.dl = v), true)
           ),
-          poleNazwy(o, i)
+          poleNazwy(o, i, parapet)
         )
       ),
       h(
@@ -895,7 +916,7 @@ export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia', grubosc = {
    * słowami z cennika, czym się różnią (np. „12 mm — standard na blat").
    */
   const opisyGrubosci = grubosc.opisy || {};
-  const podpowiedzGrubosci = h('span', { class: 'pom-podpowiedz' }, opisyGrubosci[wybor.grubosc] || '');
+  const podpowiedzGrubosci = h('span', { class: 'pom-podpowiedz' }, slowa(pomieszczenie)(opisyGrubosci[wybor.grubosc] || ''));
   const gruboscGrupa = zGruboscia
     ? h(
         'div',
@@ -914,7 +935,7 @@ export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia', grubosc = {
                   wybor.grubosc = g;
                   [...e.target.parentElement.children].forEach((b) => b.classList.remove('sel'));
                   e.target.classList.add('sel');
-                  podpowiedzGrubosci.textContent = opisyGrubosci[g] || '';
+                  podpowiedzGrubosci.textContent = slowa(pomieszczenie)(opisyGrubosci[g] || '');
                 },
               },
               `${g} mm`
@@ -1338,13 +1359,13 @@ const WYJASNIENIA_ETYKIET = {
   Parapet: 'parapet = kamienna p\u00f3\u0142ka w oknie, cz\u0119sto przed\u0142u\u017cenie blatu',
 };
 
-function poleNazwy(o, i) {
+function poleNazwy(o, i, parapet = false) {
   const wpis = h('input', {
     type: 'text',
     class: 'pom-nazwa',
     maxlength: String(MAKS_ETYKIETA),
     value: o.etykieta || '',
-    placeholder: 'np. Wyspa, fartuch…',
+    placeholder: parapet ? 'np. Parapet w salonie' : 'np. Wyspa, fartuch…',
     'aria-label': `Nazwa elementu ${i + 1} (opcjonalnie)`,
     oninput: (e) => {
       o.etykieta = e.target.value;
@@ -1353,7 +1374,7 @@ function poleNazwy(o, i) {
   });
   const wyjasnienie = h('p', { class: 'pom-hint pom-wyjasnienie', hidden: true });
   const pokazWyjasnienie = (nazwa) => {
-    const tekst = WYJASNIENIA_ETYKIET[String(nazwa || '').trim()];
+    const tekst = parapet ? '' : WYJASNIENIA_ETYKIET[String(nazwa || '').trim()];
     wyjasnienie.textContent = tekst || '';
     wyjasnienie.hidden = !tekst;
   };
@@ -1365,7 +1386,7 @@ function poleNazwy(o, i) {
     h(
       'div',
       { class: 'etykieta-chipy' },
-      ...PODPOWIEDZI_ETYKIET.map((t) =>
+      ...(parapet ? PODPOWIEDZI_PARAPETU : PODPOWIEDZI_ETYKIET).map((t) =>
         h(
           'button',
           {

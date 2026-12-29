@@ -1,5 +1,6 @@
 import { firmaWgSlug } from '../firms/index.js';
 import { wycen } from '../engine/wycena.js';
+import { slowa } from '../engine/slowa.js';
 import promocjaNaturalna from '../generated/naturalny.promocje.json';
 // Czyste funkcje kodu płyty siedzą osobno, żeby dało się je testować
 // bez ciągnięcia firms/index.js (import.meta.glob Vite).
@@ -280,19 +281,20 @@ export function wycenZMagazynu(wariant, { odcinki, opcje = {}, grubosc }, dzien)
    * w workerze). Klient ma to wiedzieć ZANIM zadzwoni — i to w obie strony:
    * że materiału starczy i że wzór będzie spójny, albo że bloku nie starcza.
    */
+  const s = slowa(w.opcje?.pomieszczenie);
   const blok = dostepnoscBloku(wariant);
   if (w.pak.m2Kupione > blok.razemM2 + 0.01) {
     w.ostrzezenia = [
       ...w.ostrzezenia,
       `W magazynie jest teraz ${liczba(blok.razemM2)} m² z tego bloku` +
-        `${blok.plyty.length > 1 ? ` (${blok.plyty.length} płyt)` : ''}, a ten blat ` +
+        `${blok.plyty.length > 1 ? ` (${blok.plyty.length} płyt)` : ''}, a ten ${s('blat')} ` +
         `wymaga ${liczba(w.pak.m2Kupione)} m². Sprawdzimy termin dostawy kolejnych płyt.`,
     ];
   } else if (w.pak.plytyPelne > 1 || w.pak.m2Kupione > wariant.dostepneM2 + 0.01) {
     const symbole = dobierzSymbole(blok, wariant, w.pak.m2Kupione);
     w.ostrzezenia = [
       ...w.ostrzezenia,
-      `Blat wymaga ${w.pak.plytyPelne} płyt — wszystkie z TEGO SAMEGO bloku` +
+      `${s('Blat')} wymaga ${w.pak.plytyPelne} płyt — wszystkie z TEGO SAMEGO bloku` +
         `${symbole.length ? ` (nr ${symbole.join(', ')})` : ''}, więc wzór i usłojenie będą spójne.`,
     ];
   }

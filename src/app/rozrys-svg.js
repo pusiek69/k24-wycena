@@ -10,6 +10,7 @@
  * dobrze na telefonie, na monitorze i na wydruku A4.
  */
 import { h, liczba } from './dom.js';
+import { slowa } from '../engine/slowa.js';
 
 /** Kolory elementów — spokojne, rozróżnialne także na wydruku mono. */
 export const KOLORY = ['#8a6a2f', '#4a6d7c', '#6b5b7b', '#7c6a4a', '#4f7a5c', '#8a5a5a', '#5a6a8a'];
@@ -26,7 +27,7 @@ const RAMKA = 130;
 export const mm = (n) => Math.round(Number(n) || 0);
 export const naM2 = (mm2) => mm2 / 1e6;
 
-export function svgPlyty(p) {
+export function svgPlyty(p, pomieszczenie) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', `${-RAMKA} ${-RAMKA} ${p.szer + 2 * RAMKA} ${p.wys + 2 * RAMKA}`);
   svg.setAttribute('class', p.edycja ? 'rozrys-svg rozrys-svg-edycja' : 'rozrys-svg');
@@ -37,7 +38,7 @@ export function svgPlyty(p) {
     svg.style.touchAction = 'none';
   }
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', `Płyta ${p.nr}: rozłożenie elementów blatu`);
+  svg.setAttribute('aria-label', `Płyta ${p.nr}: ${slowa(pomieszczenie)('rozłożenie elementów blatu')}`);
 
   const el = (nazwa, atrybuty, tekst, rodzic = svg) => {
     const w = document.createElementNS('http://www.w3.org/2000/svg', nazwa);

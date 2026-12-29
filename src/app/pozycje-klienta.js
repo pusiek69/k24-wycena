@@ -22,8 +22,13 @@ export const ETYKIETA_PRAC = 'Prace kamieniarskie';
  * bo przy odbiorze własnym nie ma ani pomiaru, ani montażu — obiecywanie
  * ich w opisie byłoby nieprawdą.
  */
-export const opisPrac = (odbiorWlasny) =>
-  odbiorWlasny
+export const opisPrac = (odbiorWlasny, parapet = false) =>
+  parapet
+    ? // Parapet nie ma wycięć — nie obiecujemy ich w opisie.
+      odbiorWlasny
+      ? 'Docięcie, obróbka krawędzi i przygotowanie do odbioru.'
+      : 'Docięcie, obróbka krawędzi, transport i montaż u klienta.'
+    : odbiorWlasny
     ? 'Docięcie, obróbka krawędzi, wycięcia i przygotowanie do odbioru.'
     : 'Docięcie, obróbka krawędzi, wycięcia, transport i montaż u klienta.';
 

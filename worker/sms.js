@@ -12,6 +12,8 @@
  * Koszt ~0,13 zł/SMS.
  */
 
+import { slowa } from '../src/engine/slowa.js';
+
 export const MOST_URL = 'https://bartek-sms.kamieniarstwo24h.workers.dev/wyslij';
 
 export const TRESC_SMS_OFERTA =
@@ -59,11 +61,11 @@ async function przezMost(env, cyfry, tresc) {
 }
 
 /** SMS do KLIENTA po wysłaniu oferty (2.11.2026). */
-export async function wyslijSmsOferta(env, telefon) {
+export async function wyslijSmsOferta(env, telefon, pomieszczenie) {
   if (!env.MOST_SEKRET) return { wyslany: false, powod: 'wylaczony' };
   const cyfry = numerDoSms(telefon);
   if (!cyfry) return { wyslany: false, powod: 'brak-telefonu' };
-  return przezMost(env, cyfry, TRESC_SMS_OFERTA);
+  return przezMost(env, cyfry, slowa(pomieszczenie)(TRESC_SMS_OFERTA));
 }
 
 /* ═══════════ SMS DO DAWIDA (zlecenie Dawida, 13.11.2026) ═══════════════

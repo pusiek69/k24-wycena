@@ -50,6 +50,7 @@ import { kluczDekoru } from '../src/app/wyprzedaz-klucz.js';
 import { etykietaTerminu, pilny, znanyTermin } from '../src/app/termin.js';
 import { dzwonic, etykietaKanalu, odmowiono, znanyKanal } from '../src/app/kontakt-telefon.js';
 import { etykietaOdcinka, podpisOdcinka } from '../src/app/etykiety-odcinkow.js';
+import { slowa, czyParapet } from '../src/engine/slowa.js';
 import { resend, nadawca, doDawida } from './poczta.js';
 import { blokDekoru } from './zdjecie-dekoru.js';
 import {
@@ -493,7 +494,9 @@ async function obsluzLead(request, env, cors) {
   // ręcznym POST-em i taki brak nie ma prawa wywrócić wysyłki maili.
   const szczegoly = d.szczegoly && typeof d.szczegoly === 'object' ? d.szczegoly : null;
   if (szczegoly && !Array.isArray(szczegoly.pozycje)) szczegoly.pozycje = [];
-  const klient = { imie, telefon, email, miejscowosc, terminId, telefonZgoda, uwagi: String(d.uwagi || '').trim() };
+  // Blat czy parapet — od tego zależą słowa w obu mailach (engine/slowa.js).
+  const pomieszczenie = String(szczegoly?.pomieszczenie || d.pomieszczenie || '');
+  const klient = { imie, telefon, email, miejscowosc, terminId, telefonZgoda, pomieszczenie, uwagi: String(d.uwagi || '').trim() };
 
   /*
    * PROGRAM PARTNERSKI (26.10.2026): przeglądarka dokłada {kod, od} z linku
@@ -594,7 +597,7 @@ async function obsluzLead(request, env, cors) {
     reply_to: doFirmy,
     subject: umywalka
       ? 'Pana/Pani wycena umywalki — Kamieniarstwo 24h'
-      : 'Pana/Pani wycena blatu — Kamieniarstwo 24h',
+      : slowa(pomieszczenie)('Pana/Pani wycena blatu — Kamieniarstwo 24h'),
     html: umywalka
       ? mailDoKlientaUmywalka(imie, wycena, szczegoly, wizualizacja.length > 0)
       : mailDoKlienta(imie, wycena, uwaga, linkPlyty, szczegoly),
@@ -1144,7 +1147,7 @@ async function obsluzOfertaWyslij(request, env, cors) {
       if (wlacznik && Number(wlacznik.wartosc) === 0) {
         sms = { wyslany: false, powod: 'wylaczony-w-panelu' };
       } else {
-        sms = await wyslijSmsOferta(env, klient.telefon);
+        sms = await wyslijSmsOferta(env, klient.telefon, o.pomieszczenie);
         if (sms.wyslany) {
           await dopiszWiadomoscLubNotatkeSms(env, klient.id);
         }
@@ -1488,7 +1491,7 @@ function wykorzystaniePlyty(s) {
   const odpad = Math.round((1 - s.m2Blatu / s.m2Platne) * 100);
   return {
     tekst:
-      `${lb(s.m2Blatu, 2)} m² blatu z ${lb(s.m2Platne, 2)} m² ${s.wgMetrazu ? 'materiału' : 'płyt'} ` +
+      `${lb(s.m2Blatu, 2)} m² ${slowa(s.pomieszczenie)('blatu')} z ${lb(s.m2Platne, 2)} m² ${s.wgMetrazu ? 'materiału' : 'płyt'} ` +
       `(${odpad}% odpadu`,
     odpad,
   };
@@ -1598,7 +1601,8 @@ function mailDoFirmy(klient, s, extra) {
       pilny(klient.terminId)
         ? '<div style="margin-top:9px;display:inline-block;background:#c9a86a;color:#13110f;' +
           'border-radius:4px;padding:5px 11px;font-size:13px;font-weight:bold;letter-spacing:.06em">' +
-          'PILNE — KLIENT CHCE BLAT DO 2 TYGODNI</div>'
+          slowa(klient.pomieszczenie)('PILNE — KLIENT CHCE BLAT DO 2 TYGODNI') +
+          '</div>'
         : ''
     }
     ${
@@ -1654,7 +1658,7 @@ function mailDoFirmy(klient, s, extra) {
       s.odbiorWlasny
         ? `<div style="margin:8px 0 4px;padding:9px 12px;background:#fdf0e3;border-left:3px solid #c96a2a;
                      border-radius:4px;font-weight:bold;color:#8a4413">
-             ODBIÓR WŁASNY — bez montażu. Brak pomiaru i wyjazdu; blat wg wymiarów klienta.
+             ODBIÓR WŁASNY — bez montażu. Brak pomiaru i wyjazdu; ${slowa(s.pomieszczenie)('blat')} wg wymiarów klienta.
            </div>`
         : ''
     }
@@ -1695,7 +1699,7 @@ function mailDoFirmy(klient, s, extra) {
     ${
       wyk
         ? `<div style="font-size:13.5px;color:#3c3a35;margin-top:8px">
-             <b>Wykorzystanie płyty:</b> ${wyk.tekst}${wyk.odpad >= 25 ? ' — resztę można wykorzystać np. na parapety, cokoły lub półki' : ''}).
+             <b>Wykorzystanie płyty:</b> ${wyk.tekst}${wyk.odpad >= 25 ? ' — resztę można wykorzystać np. na ' + (czyParapet(s.pomieszczenie) ? 'kolejne ' : '') + 'parapety, cokoły lub półki' : ''}).
            </div>`
         : ''
     }`
@@ -1734,7 +1738,7 @@ function mailDoFirmy(klient, s, extra) {
 function leadTekstem(klient, s, extra) {
   const problem = telefonPodejrzany(klient.telefon);
   const l = [
-    `${pilny(klient.terminId) ? '*** PILNE — KLIENT CHCE BLAT DO 2 TYGODNI ***\n' : ''}${klient.imie}, ${klient.miejscowosc}`,
+    `${pilny(klient.terminId) ? slowa(klient.pomieszczenie)('*** PILNE — KLIENT CHCE BLAT DO 2 TYGODNI ***\n') : ''}${klient.imie}, ${klient.miejscowosc}`,
     `Telefon: ${klient.telefon}${problem ? `  <-- UWAGA: ${problem}, numer wygląda na niepełny — najlepiej odpisać mailem` : ''}`,
     `E-mail:  ${klient.email}`,
   ];
@@ -1829,7 +1833,13 @@ function podsumowanieDlaKlienta(s) {
    * materiału, cenę prac i sumę. Pełne rozbicie ze stawkami zostaje
    * w mailu FIRMOWYM — tam jest potrzebne.
    */
-  const opisPrac = s.odbiorWlasny
+  const parapet = czyParapet(s.pomieszczenie);
+  const opisPrac = parapet
+    ? // Parapet nie ma wycięć pod zlew ani płytę — nie obiecujemy ich.
+      s.odbiorWlasny
+      ? 'Docięcie, obróbka krawędzi i przygotowanie do odbioru.'
+      : 'Docięcie, obróbka krawędzi, transport i montaż u klienta.'
+    : s.odbiorWlasny
     ? 'Docięcie, obróbka krawędzi, wycięcia i przygotowanie do odbioru.'
     : 'Docięcie, obróbka krawędzi, wycięcia, transport i montaż u klienta.';
 
@@ -1842,9 +1852,9 @@ function podsumowanieDlaKlienta(s) {
       s.odbiorWlasny
         ? `<p style="margin:14px 0 0;padding:12px 15px;background:#241f19;border-left:3px solid #c9a86a;
                      border-radius:4px;color:#d8cfbc;font-size:14px;line-height:1.55">
-             <strong style="color:#c9a86a">Odbiór własny — ważne:</strong> blat wykonujemy ŚCIŚLE według
+             <strong style="color:#c9a86a">Odbiór własny — ważne:</strong> ${parapet ? 'parapet' : 'blat'} wykonujemy ŚCIŚLE według
              wymiarów podanych przez Państwa, bez naszego pomiaru i szablonu. Odpowiedzialność
-             za poprawność wymiarów i dopasowanie do zabudowy jest po stronie zamawiającego —
+             za poprawność wymiarów i dopasowanie do ${parapet ? 'okna' : 'zabudowy'} jest po stronie zamawiającego —
              kamienia po docięciu nie da się poprawić.<br>
              Odbiór: Tarnobrzeg, ul. Szpitalna 8, po wcześniejszym ustaleniu terminu.
            </p>`
@@ -2005,7 +2015,9 @@ function mailDoKlienta(imie, wycena, uwaga, linkPlyty, szczegoly) {
         szczegoly && (szczegoly.stawkaVat ?? 0.23) < 0.2
           ? 'Stawka VAT 8% dla montażu w lokalach mieszkalnych (budownictwo objęte ' +
             'społecznym programem mieszkaniowym); dla lokali użytkowych i firm 23%.'
-          : 'Stawka VAT 23% — przy odbiorze własnym sprzedajemy sam blat, bez usługi montażu.'
+          : slowa(szczegoly?.pomieszczenie)(
+              'Stawka VAT 23% — przy odbiorze własnym sprzedajemy sam blat, bez usługi montażu.'
+            )
       }
     </p>
     <p style="font-size:16px;line-height:1.6">

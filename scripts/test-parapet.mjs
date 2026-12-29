@@ -210,7 +210,7 @@ const czat = zrodlo('src/app/czat.js');
 const pom = zrodlo('src/app/pomocnicy.js');
 
 test('kreator pyta o rodzaj parapetu przed materiałem i nie pyta drugi raz w szczegółach', () => {
-  const kolejnosc = ['pomocnikPomieszczenie(wybrano)', 'pomocnikTypParapetu(wybrano)', 'pomocnikRodzaj(wybrano)'].map((s) => czat.indexOf(s));
+  const kolejnosc = ['pomocnikPomieszczenie(wybrano)', 'pomocnikTypParapetu(wybrano)', 'pomocnikRodzaj(wybrano, stan.pomieszczenie)'].map((s) => czat.indexOf(s));
   assert.ok(kolejnosc.every((i) => i > 0) && kolejnosc[0] < kolejnosc[1] && kolejnosc[1] < kolejnosc[2], String(kolejnosc));
   assert.doesNotMatch(pom, /'Rodzaj parapetu'/);
   assert.match(pom, /pomocnikTypParapetu[\s\S]{0,1600}ZASADA_PARAPETU\)/);

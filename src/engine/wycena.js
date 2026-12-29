@@ -1,5 +1,6 @@
 import { upakuj, opisPlyt, sztuki, ileJeszczeSieZmiesci } from './pakowanie.js';
 import { opcjaDostepna } from './opcje-dekoru.js';
+import { slowa } from './slowa.js';
 
 /**
  * SILNIK WYCENY — wspólny dla wszystkich firm.
@@ -22,6 +23,8 @@ import { opcjaDostepna } from './opcje-dekoru.js';
  * @param {string} [dataISO] data (do promocji); domyślnie dziś
  */
 export function wycen(firma, w, dataISO) {
+  // Parapet: te same komunikaty, tylko o parapecie (patrz engine/slowa.js).
+  const s = slowa((w?.opcje || {}).pomieszczenie);
   // Stawka VAT zależy od TEGO, CO SPRZEDAJEMY. Blat z montażem to usługa
   // budowlana w lokalu mieszkalnym (8%), blat wydany z zakładu to dostawa
   // towaru (23%). Patrz firms/_domyslne.js.
@@ -39,7 +42,7 @@ export function wycen(firma, w, dataISO) {
 
   // ---------- 1. materiał ----------
   if (!(w.odcinki || []).some((x) => x?.dl > 0 && x?.gl > 0)) {
-    return { ok: false, blad: 'Podaj wymiary blatu.' };
+    return { ok: false, blad: s('Podaj wymiary blatu.') };
   }
 
   let cenaM2Netto = null;
@@ -110,11 +113,11 @@ export function wycen(firma, w, dataISO) {
       const dostepne = Object.keys(dekor)
         .filter((g) => !pomijane.includes(g))
         .sort((a, b) => Number(a) - Number(b));
-      if (!dostepne.length) return { ok: false, blad: `Dekor „${w.dekor}" nie jest dostępny na blat.` };
+      if (!dostepne.length) return { ok: false, blad: `Dekor „${w.dekor}" ${s('nie jest dostępny na blat.')}` };
       const podniesiona = dostepne.find((g) => Number(g) >= Number(gr)) || dostepne[0];
       if (pomijane.includes(String(w.grubosc))) {
         ostrzezenia.push(
-          `Na blat kuchenny nie stosujemy grubości ${w.grubosc} mm — wycena dla ${podniesiona} mm.`
+          `${s('Na blat kuchenny')} nie stosujemy grubości ${w.grubosc} mm — wycena dla ${podniesiona} mm.`
         );
       }
       gr = podniesiona;
@@ -173,8 +176,8 @@ export function wycen(firma, w, dataISO) {
   const plytaCennikowa = promo?.plyta || plytaDekoru || firma.plyta;
   const plyta = w.plytaReczna || plytaCennikowa;
   const pak = upakuj(w.odcinki || [], plyta);
-  if (!pak.m2Blatu) return { ok: false, blad: 'Podaj wymiary blatu.' };
-  ostrzezenia.push(...pak.ostrzezenia);
+  if (!pak.m2Blatu) return { ok: false, blad: s('Podaj wymiary blatu.') };
+  ostrzezenia.push(...pak.ostrzezenia.map(s));
 
   // Konglomeraty/spieki kupujemy w płytach; kamień naturalny rozliczamy metrażem.
   const wgMetrazu = firma.rozliczenieMaterialu === 'metraz';
@@ -219,8 +222,8 @@ export function wycen(firma, w, dataISO) {
     detal: materialDoUstalenia
       ? `${round1(m2Platne)} m² materiału — cenę podamy po wybraniu płyty`
       : wgMetrazu
-        ? `${round1(m2Platne)} m² materiału (blat: ${round1(pak.m2Blatu)} m² + zapas na docięcie)`
-        : `${opisPlyt(pak)} · ${round1(m2Platne)} m² materiału (blat: ${round1(pak.m2Blatu)} m²)`,
+        ? `${round1(m2Platne)} m² materiału (${s('blat')}: ${round1(pak.m2Blatu)} m² + zapas na docięcie)`
+        : `${opisPlyt(pak)} · ${round1(m2Platne)} m² materiału (${s('blat')}: ${round1(pak.m2Blatu)} m²)`,
     brutto: doBrutto(materialNetto),
     materialDoUstalenia,
   });

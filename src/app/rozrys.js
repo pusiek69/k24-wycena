@@ -22,6 +22,7 @@ import { h, liczba } from './dom.js';
 import { rozrysuj, DOMYSLNY_RZAZ_MM, DOMYSLNY_MARGINES_MM } from '../engine/nesting.js';
 import { svgPlyty, tytulPlyty, mm, naM2 } from './rozrys-svg.js';
 import { podpisOdcinka, etykietaOdcinka } from './etykiety-odcinkow.js';
+import { slowa } from '../engine/slowa.js';
 import {
   zUkladu,
   doUkladu,
@@ -654,14 +655,14 @@ function tabelaElementow(elementy, wynik) {
  * Odcinki blatu z wyceny → elementy rozrysu. Kalkulator trzyma centymetry
  * (głębokość × długość), rozrys milimetry (szerokość × głębokość).
  */
-export function elementyZOdcinkow(odcinki) {
+export function elementyZOdcinkow(odcinki, pomieszczenie) {
   return (odcinki || [])
     .filter((o) => Number(o.dl) > 0 && Number(o.gl) > 0)
     .map((o, i) => ({
       id: `blat-${i + 1}`,
       // Podpis Dawida („Wyspa") wygrywa z numerem — to on trafia na rysunek
       // rozkroju i do tabeli elementów. Bez podpisu zostaje „Blat N".
-      nazwa: podpisOdcinka(o, `Blat ${i + 1}`),
+      nazwa: podpisOdcinka(o, slowa(pomieszczenie)(`Blat ${i + 1}`)),
       szer: Math.round(Number(o.dl) * 10),
       gl: Math.round(Number(o.gl) * 10),
       ilosc: 1,

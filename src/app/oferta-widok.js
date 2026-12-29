@@ -21,6 +21,7 @@ import {
   ETYKIETA_MATERIALU,
   ETYKIETA_PRAC,
 } from './pozycje-klienta.js';
+import { czyParapet, slowa } from '../engine/slowa.js';
 
 export function kartaOferty(o, { imie = '', utworzono = null, naWybor = null } = {}) {
   const data = new Date(utworzono || Date.now()).toLocaleDateString('pl-PL');
@@ -30,7 +31,7 @@ export function kartaOferty(o, { imie = '', utworzono = null, naWybor = null } =
     'div',
     { class: 'karta-wyceny' },
     h('div', { class: 'q-kicker' }, `Wycena z dnia ${data}${imie ? ` dla: ${imie}` : ''}`),
-    h('h3', { class: 'q-title' }, o.opis || 'Blat z kamienia'),
+    h('h3', { class: 'q-title' }, o.opis || slowa(o.pomieszczenie)('Blat z kamienia')),
 
     // Osobisty dopisek Dawida — stoi NAD cenami, bo to on tłumaczy, czemu
     // oferta wygląda tak, a nie inaczej („dorzuciłem pomiar", „ten dekor
@@ -55,7 +56,7 @@ export function kartaOferty(o, { imie = '', utworzono = null, naWybor = null } =
           'span',
           {},
           ETYKIETA_PRAC,
-          h('small', {}, opisPrac(o.odbiorWlasny)),
+          h('small', {}, opisPrac(o.odbiorWlasny, czyParapet(o.pomieszczenie))),
           r.gratisy.length ? h('small', {}, 'W tym gratis: ' + r.gratisy.join(', ').toLowerCase()) : null
         ),
         h('b', {}, zl(r.prace))
@@ -91,10 +92,10 @@ export function kartaOferty(o, { imie = '', utworzono = null, naWybor = null } =
 
     // Rozrys płyt — klient widzi, jak jego blat układa się na płytach.
     // To najlepsze wytłumaczenie, czemu płacimy za CAŁE płyty.
-    sekcjaRozrysu(o.rozrys),
+    sekcjaRozrysu(o.rozrys, o.pomieszczenie),
 
     // Warianty materiałowe — ten sam blat na innym kamieniu, do porównania.
-    sekcjaWariantow(o.warianty, o.razem, naWybor),
+    sekcjaWariantow(o.warianty, o.razem, naWybor, o.pomieszczenie),
 
     h(
       'div',
@@ -144,14 +145,14 @@ export function wiadomoscOdDawida(tresc) {
  *
  * Porządkujemy od najtańszego: tak się czyta cenniki.
  */
-export function sekcjaWariantow(warianty, glownaRazem, naWybor) {
+export function sekcjaWariantow(warianty, glownaRazem, naWybor, pomieszczenie) {
   const lista = poCenie(warianty);
   if (!lista.length) return null;
 
   return h(
     'section',
     { class: 'warianty' },
-    h('h4', { class: 'warianty-tytul' }, 'Inne materiały — ta sama kuchnia'),
+    h('h4', { class: 'warianty-tytul' }, czyParapet(pomieszczenie) ? 'Inne materiały — te same parapety' : 'Inne materiały — ta sama kuchnia'),
     h(
       'p',
       { class: 'warianty-wstep' },
@@ -198,32 +199,35 @@ function kartaWariantu(w, glownaRazem, naWybor) {
   );
 }
 
-export function sekcjaRozrysu(rozrys) {
+export function sekcjaRozrysu(rozrys, pomieszczenie) {
   const plyty = rozrys?.plyty || [];
   if (!plyty.length) return null;
   const s = rozrys.statystyki || {};
+  const sl = slowa(pomieszczenie);
 
   return h(
     'div',
     { class: 'oferta-rozrys' },
-    h('div', { class: 'q-kicker' }, 'Rozrys płyt — tak układa się Państwa blat'),
+    h('div', { class: 'q-kicker' }, sl('Rozrys płyt — tak układa się Państwa blat')),
     h(
       'p',
       { class: 'q-hint' },
-      'Kamień kupujemy w całych płytach i z jednej płyty wycinamy elementy blatu. ' +
-        'Poniżej widać, jak Państwa blat rozkłada się na materiale — i ile z płyty ' +
-        'zostaje jako nieunikniony odpad.'
+      sl(
+        'Kamień kupujemy w całych płytach i z jednej płyty wycinamy elementy blatu. ' +
+          'Poniżej widać, jak Państwa blat rozkłada się na materiale — i ile z płyty ' +
+          'zostaje jako nieunikniony odpad.'
+      )
     ),
     h(
       'div',
       { class: 'rozrys-staty' },
       staty('Płyty', s.plyt ?? plyty.length),
       staty('Powierzchnia płyt', `${liczba(s.plytM2 ?? 0, 2)} m²`),
-      staty('Powierzchnia blatu', `${liczba(s.elementyM2 ?? 0, 2)} m²`),
+      staty(sl('Powierzchnia blatu'), `${liczba(s.elementyM2 ?? 0, 2)} m²`),
       staty('Odpad', `${liczba(s.odpadM2 ?? 0, 2)} m²`),
       staty('Wykorzystanie płyty', `${liczba(s.wykorzystanieProc ?? 0, 1)}%`)
     ),
-    ...plyty.map((p) => h('div', { class: 'rozrys-plyta' }, tytulPlyty(p, rozrys.opisMaterialu), svgPlyty(p)))
+    ...plyty.map((p) => h('div', { class: 'rozrys-plyta' }, tytulPlyty(p, rozrys.opisMaterialu), svgPlyty(p, pomieszczenie)))
   );
 }
 

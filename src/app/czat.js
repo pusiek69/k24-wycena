@@ -13,6 +13,7 @@ import {
 import { zaladowane as plytyWyprzedazy } from './wyprzedaz-dane.js';
 import { pasekWyprzedazy } from './pasek-wyprzedazy.js';
 import { wycen } from '../engine/wycena.js';
+import { czyParapet, slowa } from '../engine/slowa.js';
 import { bramkaWyceny, bramkaKontaktu } from './bramka.js';
 import { zapytajKonsultanta, sprawdzMagazyn } from '../api.js';
 import { wybierzWariant, wycenZMagazynu } from './wycena-naturalny.js';
@@ -75,7 +76,7 @@ const LINK_MAGAZYNU = 'https://www.interstone.pl/stan-magazynowy';
 // powtarzanie go trzeci raz w pierwszym zdaniu rozmowy tylko rozpraszało.
 const POWITANIE =
   'Dzień dobry, jestem asystentem Dawida Ząbka — pomogę dobrać materiał ' +
-  'i policzyć orientacyjny koszt blatu. Z czego ma być blat?';
+  'i policzyć orientacyjny koszt blatu albo parapetu. Co wyceniamy?';
 
 /** Nazwy kolekcji z promptu → pliki firm w aplikacji. */
 /**
@@ -410,7 +411,9 @@ export function uruchomCzat(root, akcje = {}) {
         // Lepiej pokazać listę niż wycenić losową sztukę.
         dodajWiadomosc(
           'konsultant',
-          'Chętnie policzę blat z wyprzedaży — proszę tylko wskazać, o którą płytę chodzi.'
+          slowa(params?.pomieszczenie || stan.pomieszczenie)(
+            'Chętnie policzę blat z wyprzedaży — proszę tylko wskazać, o którą płytę chodzi.'
+          )
         );
         stan.dekor = null;
         return;
@@ -629,7 +632,7 @@ export function uruchomCzat(root, akcje = {}) {
       dodajWiadomosc(
         'konsultant',
         `Nie widzę teraz wolnych płyt pod nazwą „${nazwa}". Proszę spróbować samą nazwą własną wzoru ` +
-          `albo napisać, jaki efekt ma dać blat — dobierzemy kamień. Można też zadzwonić: ${TEL}.`
+          `albo napisać, jaki efekt ma dać ${slowa(stan.pomieszczenie)('blat')} — dobierzemy kamień. Można też zadzwonić: ${TEL}.`
       );
       historia.push({ rola: 'assistant', tresc: `Brak wolnych płyt „${nazwa}".` });
       odswiezPomocnika();
@@ -800,7 +803,7 @@ export function uruchomCzat(root, akcje = {}) {
   }
 
   function pokazBramke(w) {
-    rozmowa.append(w ? bramkaWyceny(w, { transkrypcja }) : bramkaKontaktu({ transkrypcja }));
+    rozmowa.append(w ? bramkaWyceny(w, { transkrypcja }) : bramkaKontaktu({ transkrypcja, pomieszczenie: stan.pomieszczenie }));
     przewin();
   }
 
@@ -858,6 +861,15 @@ export function uruchomCzat(root, akcje = {}) {
    * Dzięki temu klient klika zamiast pisać i szybciej dochodzi do wyceny.
    */
   function odswiezPomocnika() {
+    // Nagłówek nad rozmową stoi klientowi przed oczami przez całą wycenę.
+    const naglowek = document.getElementById('kreator-tytul');
+    if (naglowek) naglowek.textContent = czyParapet(stan.pomieszczenie) ? 'Policz swój parapet' : 'Policz swój blat';
+    // Pasek wyprzedaży też; oryginał trzymamy, bo klient może cofnąć wybór.
+    const nota = pasek?.querySelector('.pw-nota');
+    if (nota) {
+      nota.dataset.tekst ||= nota.textContent;
+      nota.textContent = slowa(stan.pomieszczenie)(nota.dataset.tekst);
+    }
     rozmowa.querySelector('.pomocnik')?.remove();
     if (zajety) return;
     // Gdy klient jest już przy formularzu, nic więcej mu nie podsuwamy.
@@ -897,9 +909,9 @@ export function uruchomCzat(root, akcje = {}) {
       el = pomocnikDekor(WYPRZEDAZ_SLUG, wybrano, plytyDoWyboru());
     else if (!stan.pomieszczenie) el = pomocnikPomieszczenie(wybrano);
     else if (toParapet(stan.pomieszczenie) && !stan.parapet) el = pomocnikTypParapetu(wybrano);
-    else if (!stan.rodzaj) el = pomocnikRodzaj(wybrano);
+    else if (!stan.rodzaj) el = pomocnikRodzaj(wybrano, stan.pomieszczenie);
     else if (!stan.material)
-      el = pomocnikMaterial(wybrano, stan.rodzaj, { granit: granit(), plyty: plytyDoWyboru() });
+      el = pomocnikMaterial(wybrano, stan.rodzaj, { granit: granit(), plyty: plytyDoWyboru(), pomieszczenie: stan.pomieszczenie });
     // Kamień naturalny nie ma listy wzorów — zamiast niej pytamy o nazwę
     // kamienia i pokazujemy konkretne płyty z magazynu.
     else if (stan.material === 'interstone' && !stan.kodPlyty)
