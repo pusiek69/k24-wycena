@@ -26,10 +26,21 @@ import {
   opcjeZeSzczegolow,
   przelozParametry,
   slugMaterialu,
+  toParapet,
   rozdziel,
 } from './parametry.js';
 import {
+  jestGranit,
+  granitZWyprzedazy,
+  notaParapetu,
+  tylkoGranit,
+  uzgodnijRodzaj,
+  ODMOWA_NIEGRANITU,
+  POPULARNE_GRANITY,
+} from './parapet-materialy.js';
+import {
   pomocnikPomieszczenie,
+  pomocnikTypParapetu,
   pomocnikRodzaj,
   pomocnikMaterial,
   pomocnikDekor,
@@ -82,6 +93,13 @@ function dopiszOstrzezenie(w) {
   // Parapet: tańsza resztka z placu, jeśli te same parapety w niej wejdą.
   const resztka = resztkaNaParapet(w, plytyWyprzedazy());
   if (resztka && !w.ostrzezenia.includes(resztka)) w.ostrzezenia.push(resztka);
+  return dopiszNoteParapetu(w);
+}
+
+/** Parapet zewnętrzny: klient ma na wycenie przeczytać, dlaczego granit. */
+function dopiszNoteParapetu(w) {
+  const nota = notaParapetu(w);
+  if (nota && !w.ostrzezenia.includes(nota)) w.ostrzezenia = [...w.ostrzezenia, nota];
   return w;
 }
 
@@ -97,6 +115,8 @@ export function uruchomCzat(root, akcje = {}) {
   // Na jakim etapie jest klient — po tym wiemy, co mu podsunąć pod odpowiedzią.
   const stan = {
     pomieszczenie: null,
+    // Tylko przy parapecie: 'wewnetrzny' | 'zewnetrzny' (na zewnątrz sam granit).
+    parapet: null,
     rodzaj: null,
     material: null,
     dekor: null,
@@ -124,6 +144,49 @@ export function uruchomCzat(root, akcje = {}) {
     const g = stan.gruboscWybrana;
     return g && g.material === slug && g.dekor === dekor ? g.grubosc : null;
   };
+
+  /** Parapet zewnętrzny — materiał ograniczony do granitu. */
+  const granit = () => tylkoGranit(stan.pomieszczenie, stan.parapet);
+
+  /** Płyty wyprzedaży, które wolno teraz podsunąć. */
+  const plytyDoWyboru = () => {
+    const plyty = plytyWyprzedazy() || [];
+    return granit() ? plyty.filter(granitZWyprzedazy) : plyty;
+  };
+
+  /** Czyści wybrany materiał. Wymiary i szczegóły zostają. */
+  function zapomnijMaterial() {
+    stan.rodzaj = null;
+    stan.material = null;
+    stan.dekor = null;
+    stan.kodPlyty = null;
+    stan.nazwaKamienia = null;
+    stan.wyborPlyty = null;
+  }
+
+  /**
+   * Parapet zewnętrzny: rodzaj kamienia jest przesądzony, więc o niego nie
+   * pytamy. Gdy na wyprzedaży nie ma granitu, kolekcja też jest jedna.
+   */
+  function ustawGranit() {
+    const plyta = stan.material === WYPRZEDAZ_SLUG ? plytaWgDekoru(plytyWyprzedazy(), stan.dekor) : null;
+    // Klient przyszedł z konkretną granitową płytą z wyprzedaży — zostaje.
+    if (plyta && granitZWyprzedazy(plyta)) return;
+    zapomnijMaterial();
+    stan.rodzaj = 'naturalny';
+    if (!doPokazania(plytyDoWyboru()).length) {
+      stan.material = 'interstone';
+      stan.dekor = '(kamień naturalny)';
+    }
+  }
+
+  /** Materiał nie na zewnątrz: zasada zamiast kwoty i od razu wybór granitu. */
+  function odmowNiegranitu() {
+    dodajWiadomosc('konsultant', ODMOWA_NIEGRANITU);
+    historia.push({ rola: 'assistant', tresc: ODMOWA_NIEGRANITU });
+    zapomnijMaterial();
+    ustawGranit();
+  }
 
   const rozmowa = h('div', { class: 'czat', 'aria-live': 'polite' });
   const pole = h('textarea', {
@@ -195,6 +258,15 @@ export function uruchomCzat(root, akcje = {}) {
    * `odswiezPomocnika`.
    */
   function pokazWyprzedaz() {
+    if (granit() && !doPokazania(plytyDoWyboru()).length) {
+      dodajWiadomosc(
+        'konsultant',
+        'Na wyprzedaży nie ma teraz granitu, a parapety zewnętrzne robimy wyłącznie z niego. ' +
+          'Proszę wybrać płytę granitu z magazynu.'
+      );
+      odswiezPomocnika();
+      return;
+    }
     stan.rodzaj = 'naturalny';
     stan.material = WYPRZEDAZ_SLUG;
     stan.dekor = null;
@@ -286,6 +358,23 @@ export function uruchomCzat(root, akcje = {}) {
     else if (params.pomieszczenie && !stan.pomieszczenie) stan.pomieszczenie = params.pomieszczenie;
 
     /*
+     * WEWNĘTRZNY CZY ZEWNĘTRZNY (29.12.2026) — od tego zależy i montaż,
+     * i to, czy materiał w ogóle wchodzi w grę. Bez odpowiedzi pytamy:
+     * domyślny „wewnętrzny" policzyłby konglomerat na elewację.
+     */
+    if (toParapet(params.pomieszczenie)) {
+      stan.pomieszczenie = 'parapet';
+      stan.parapet = uzgodnijRodzaj(stan.parapet, params);
+      if (!stan.parapet) {
+        dodajWiadomosc('konsultant', 'Jeszcze jedno: parapet ma być wewnętrzny czy zewnętrzny?');
+        historia.push({ rola: 'assistant', tresc: 'Parapet ma być wewnętrzny czy zewnętrzny?' });
+        return;
+      }
+      params.parapet = stan.parapet;
+      delete params.parapet_zewnetrzny;
+    }
+
+    /*
      * ⚠ PŁYTA Z WYPRZEDAŻY WYGRYWA Z MODELEM (błąd zgłoszony 01.09.2026).
      *
      * Objaw u Dawida: asystent pisał „wycena blatu z płyty wyprzedażowej
@@ -326,6 +415,18 @@ export function uruchomCzat(root, akcje = {}) {
         stan.dekor = null;
         return;
       }
+    }
+
+    /*
+     * Parapet zewnętrzny wyłącznie z granitu. Pilnuje tego kod, nie prompt:
+     * model bywa nieprecyzyjny, a klient dostałby kwotę za parapet, którego
+     * nie zrobimy. Płytę z magazynu sprawdza `wycenaZMagazynu`, bo dopiero
+     * magazyn mówi, czy to granit.
+     */
+    if (granit()) {
+      const slug = slugMaterialu(params.material);
+      const zPlacu = slug === WYPRZEDAZ_SLUG ? plytaWgDekoru(plytyWyprzedazy(), params.dekor) : null;
+      if (slug !== 'interstone' && !granitZWyprzedazy(zPlacu)) return odmowNiegranitu();
     }
 
     // Kamień naturalny: cenę i wymiar płyty bierzemy z magazynu na żywo.
@@ -412,6 +513,20 @@ export function uruchomCzat(root, akcje = {}) {
     const odp = await sprawdzMagazyn(nazwa, kod || undefined);
     if (!odp.ok) return false;
 
+    if (granit()) {
+      if (odp.plyta && !jestGranit(odp.plyta)) {
+        odmowNiegranitu();
+        return true;
+      }
+      if (!kod) {
+        odp.plyty = (odp.plyty || []).filter(jestGranit);
+        if (!odp.plyty.length) {
+          odmowNiegranitu();
+          return true;
+        }
+      }
+    }
+
     if (!kod || !odp.plyta) {
       pokazWyborPlyty(nazwa, odp, params, kod);
       return true;
@@ -433,6 +548,7 @@ export function uruchomCzat(root, akcje = {}) {
       grubosc: params.grubosc,
     });
     if (!w.ok) return false;
+    dopiszNoteParapetu(w);
 
     stan.szczegoly = true;
     rozmowa.querySelector('.pomocnik')?.remove();
@@ -495,7 +611,19 @@ export function uruchomCzat(root, akcje = {}) {
      * spiek i dostał wycenę materiału, o który nie prosił.
      */
     const naturalne = zKodem.filter((p) => /kamie/i.test(String(p.rodzaj || '')));
-    const dostepne = naturalne.length ? naturalne : zKodem;
+    // Na parapet zewnętrzny zostaje sam granit — bez zapasowego „pokaż inne".
+    const dostepne = granit() ? zKodem.filter(jestGranit) : naturalne.length ? naturalne : zKodem;
+
+    if (granit() && !dostepne.length) {
+      const brak =
+        `Pod nazwą „${nazwa}" nie widzę teraz wolnych płyt granitu, a parapety zewnętrzne robimy wyłącznie z niego. ` +
+        `Proszę spróbować innej nazwy, np. ${POPULARNE_GRANITY.slice(0, 3).join(', ')}, albo zadzwonić: ${TEL}.`;
+      dodajWiadomosc('konsultant', brak);
+      historia.push({ rola: 'assistant', tresc: brak });
+      odswiezPomocnika();
+      przewin();
+      return;
+    }
 
     if (!dostepne.length) {
       dodajWiadomosc(
@@ -583,6 +711,15 @@ export function uruchomCzat(root, akcje = {}) {
       historia.push({ rola: 'user', tresc: `Wybieram płytę o kodzie ${kod}.` });
       dodajWiadomosc('konsultant', komunikatKodu(odp.powodKodu, kod, odp));
       historia.push({ rola: 'assistant', tresc: komunikatKodu(odp.powodKodu, kod, odp) });
+      odswiezPomocnika();
+      przewin();
+      return;
+    }
+
+    // Kod marmuru albo kwarcytu na parapet zewnętrzny: zasada, nie wycena.
+    if (granit() && !jestGranit(odp.plyta)) {
+      historia.push({ rola: 'user', tresc: `Wybieram płytę o kodzie ${kod}.` });
+      odmowNiegranitu();
       odswiezPomocnika();
       przewin();
       return;
@@ -682,12 +819,16 @@ export function uruchomCzat(root, akcje = {}) {
 
     const firma = firmaMaterialu(stan.material, stan.dekor);
     if (!firma || firma.trybCeny === 'reczna') return false;
+    if (granit() && !granitZWyprzedazy(plytaWgDekoru(plytyWyprzedazy(), stan.dekor))) return false;
 
     const w = wycen(firma, {
       dekor: stan.dekor,
       grubosc: kliknietaGrubosc(stan.material, stan.dekor) || gruboscDomyslna(firma, stan.dekor),
       odcinki: stan.odcinki,
-      opcje: opcjeZeSzczegolow(stan.opcje, stan.pomieszczenie),
+      opcje: opcjeZeSzczegolow(
+        { ...stan.opcje, ...(stan.parapet ? { zewnetrzny: stan.parapet === 'zewnetrzny' } : {}) },
+        stan.pomieszczenie
+      ),
     });
     if (!w.ok) return false;
     dopiszOstrzezenie(w);
@@ -752,18 +893,20 @@ export function uruchomCzat(root, akcje = {}) {
      * tak nie ma. Zwykłą ścieżką (pomieszczenie → rodzaj → materiał)
      * ten warunek nie rusza, bo pomieszczenie jest wtedy dawno ustawione.
      */
-    else if (stan.material === WYPRZEDAZ_SLUG && !stan.dekor && doPokazania(plytyWyprzedazy()).length)
-      el = pomocnikDekor(WYPRZEDAZ_SLUG, wybrano);
+    else if (stan.material === WYPRZEDAZ_SLUG && !stan.dekor && doPokazania(plytyDoWyboru()).length)
+      el = pomocnikDekor(WYPRZEDAZ_SLUG, wybrano, plytyDoWyboru());
     else if (!stan.pomieszczenie) el = pomocnikPomieszczenie(wybrano);
+    else if (toParapet(stan.pomieszczenie) && !stan.parapet) el = pomocnikTypParapetu(wybrano);
     else if (!stan.rodzaj) el = pomocnikRodzaj(wybrano);
-    else if (!stan.material) el = pomocnikMaterial(wybrano, stan.rodzaj);
+    else if (!stan.material)
+      el = pomocnikMaterial(wybrano, stan.rodzaj, { granit: granit(), plyty: plytyDoWyboru() });
     // Kamień naturalny nie ma listy wzorów — zamiast niej pytamy o nazwę
     // kamienia i pokazujemy konkretne płyty z magazynu.
     else if (stan.material === 'interstone' && !stan.kodPlyty)
-      el = pomocnikKamien(szukajPlyt, podajKodRecznie, wybrano);
+      el = pomocnikKamien(szukajPlyt, podajKodRecznie, wybrano, granit());
     else if (!stan.dekor) el = pomocnikDekor(stan.material, wybrano);
     else if (!stan.wymiary) el = pomocnikWymiary(wybrano, stan.pomieszczenie);
-    else if (!stan.szczegoly) el = pomocnikSzczegoly(wybrano, stan.pomieszczenie, gruboscDoWyboru());
+    else if (!stan.szczegoly) el = pomocnikSzczegoly(wybrano, stan.pomieszczenie, gruboscDoWyboru(), stan.parapet);
 
     if (el) {
       rozmowa.append(el);
@@ -785,6 +928,35 @@ export function uruchomCzat(root, akcje = {}) {
 
   /** Kliknięcie w pomocniku = wysłana wiadomość + przejście do kolejnego kroku. */
   function wybrano(wartosc, wiadomosc, dodatki = {}) {
+    /*
+     * Powrót do pierwszego pytania stoi PRZED `startsWith('pomieszczenie:')`.
+     * Do 29.12.2026 stał niżej i nigdy się nie wykonał: „wstecz" zapisywało
+     * się jako nazwa pomieszczenia i przycisk nie cofał.
+     */
+    if (wartosc === 'pomieszczenie:wstecz') {
+      if (granit()) zapomnijMaterial(); // granit był przymusem, nie wyborem klienta
+      stan.pomieszczenie = null;
+      stan.parapet = null;
+      wyslij(wiadomosc);
+      return;
+    }
+
+    if (wartosc === 'parapet:wstecz') {
+      if (granit()) zapomnijMaterial();
+      stan.parapet = null;
+      wyslij(wiadomosc);
+      return;
+    }
+
+    // Krok „wewnętrzny czy zewnętrzny" — na zewnątrz zostaje sam granit.
+    if (typeof wartosc === 'string' && wartosc.startsWith('parapet:')) {
+      stan.parapet = wartosc.slice(8);
+      zdarzenie('wybor_parapetu', { parapet: stan.parapet });
+      if (granit()) ustawGranit();
+      wyslij(wiadomosc);
+      return;
+    }
+
     // Krok „kuchnia czy łazienka" — od tego zależy zestaw dalszych pytań.
     if (typeof wartosc === 'string' && wartosc.startsWith('pomieszczenie:')) {
       stan.pomieszczenie = wartosc.slice(14);
@@ -832,11 +1004,6 @@ export function uruchomCzat(root, akcje = {}) {
      * to, co unieważnia cofnięcie — wymiary, odcinki i szczegóły zostają,
      * więc po ponownym wyborze dekoru rozmowa idzie od razu dalej.
      */
-    if (wartosc === 'pomieszczenie:wstecz') {
-      stan.pomieszczenie = null;
-      wyslij(wiadomosc);
-      return;
-    }
     if (wartosc === 'material:wstecz') {
       stan.material = null;
       stan.dekor = null;

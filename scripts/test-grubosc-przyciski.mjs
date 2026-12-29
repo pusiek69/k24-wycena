@@ -40,7 +40,7 @@ test('wybrana grubość idzie do czatu jako dodatek i jest zapamiętana z materi
 });
 
 test('czat podaje grubości do pomocnika i kliknięcie wygrywa przy wycenie', () => {
-  assert.match(czat, /pomocnikSzczegoly\(wybrano, stan\.pomieszczenie, gruboscDoWyboru\(\)\)/);
+  assert.match(czat, /pomocnikSzczegoly\(wybrano, stan\.pomieszczenie, gruboscDoWyboru\(\)[,)]/);
   // Ścieżka przez konsultanta: parametry modelu nadpisuje kliknięta grubość.
   assert.match(czat, /const gruboscKlik = wybor && kliknietaGrubosc\(wybor\.slug, wybor\.dane\?\.dekor\);\s*if \(gruboscKlik\) wybor\.dane\.grubosc = gruboscKlik;/);
   // Ścieżka zapasowa (konsultant milczy) też liczy klikniętą grubość.

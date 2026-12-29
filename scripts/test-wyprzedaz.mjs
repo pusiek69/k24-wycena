@@ -658,7 +658,7 @@ test('klik w pasek prowadzi PROSTO do płyt, a nie do pytania o pomieszczenie', 
   assert.match(cz, /function pokazWyprzedaz\(\)/, 'brak wejścia z paska');
   assert.match(
     cz,
-    /stan\.material === WYPRZEDAZ_SLUG && !stan\.dekor && doPokazania\(plytyWyprzedazy\(\)\)\.length[\s\S]{0,80}pomocnikDekor\(WYPRZEDAZ_SLUG/,
+    /stan\.material === WYPRZEDAZ_SLUG && !stan\.dekor && doPokazania\(plytyDoWyboru\(\)\)\.length[\s\S]{0,80}pomocnikDekor\(WYPRZEDAZ_SLUG/,
     'płyty nie mają pierwszeństwa po kliknięciu w pasek'
   );
   // Pasek czyści wcześniejszy wybór wzoru — inaczej klik w środku rozmowy

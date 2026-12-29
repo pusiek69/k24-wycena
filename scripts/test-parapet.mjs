@@ -12,6 +12,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { wycen } from '../src/engine/wycena.js';
 import { ROBOCIZNA, OPCJE, PLYTA_STANDARD } from '../src/firms/_domyslne.js';
 import { zastosujUstawienia } from '../src/app/ustawienia.js';
@@ -22,6 +23,15 @@ import {
   toParapet,
   toLazienka,
 } from '../src/app/parametry.js';
+import {
+  tylkoGranit,
+  jestGranit,
+  granitZWyprzedazy,
+  uzgodnijRodzaj,
+  notaParapetu,
+  ZASADA_PARAPETU,
+  ODMOWA_NIEGRANITU,
+} from '../src/app/parapet-materialy.js';
 
 const nowaFirma = () => {
   const f = {
@@ -143,4 +153,77 @@ test('jeden parapet z płyty: nota, ile jeszcze takich zmieści się bez dopłat
 test('blat kuchenny nie dostaje noty o parapetach', () => {
   const k = licz([{ gl: 60, dl: 150 }], opcjeZeSzczegolow({ otwory: 1 }, 'kuchnia'));
   assert.ok(!(k.ostrzezenia || []).some((t) => /wytniemy jeszcze/.test(t)));
+});
+
+/* ─────────────── Z CZEGO WOLNO ZROBIĆ PARAPET (zlecenie Dawida, 29.12.2026) */
+
+test('na zewnątrz tylko granit, wewnątrz wszystko, kuchnia i łazienka bez ograniczeń', () => {
+  assert.equal(tylkoGranit('parapet', 'zewnetrzny'), true);
+  assert.equal(tylkoGranit('parapet', 'wewnetrzny'), false);
+  assert.equal(tylkoGranit('parapet', null), false);
+  assert.equal(tylkoGranit('kuchnia', 'zewnetrzny'), false);
+  assert.equal(tylkoGranit('lazienka', 'zewnetrzny'), false);
+});
+
+test('granit z magazynu poznajemy po grupie, nie po nazwie', () => {
+  assert.equal(jestGranit({ nazwa: 'Patagonia', marka: 'Granit' }), true);
+  assert.equal(jestGranit({ nazwa: 'Patagonia', marka: 'Kwarcyt' }), false);
+  assert.equal(jestGranit({ nazwa: 'Granit udawany', marka: 'Laminam' }), false);
+  assert.equal(jestGranit(null), false);
+});
+
+test('granit z wyprzedaży: tylko płyta naturalna z „granit" w nazwie', () => {
+  assert.equal(granitZWyprzedazy({ nazwa: 'Granit Star Galaxy', kategoria: 'naturalny' }), true);
+  assert.equal(granitZWyprzedazy({ nazwa: 'Star Galaxy (granit)' }), true);
+  assert.equal(granitZWyprzedazy({ nazwa: 'Marmur Carrara', kategoria: 'naturalny', opis: 'twardy jak granit' }), false);
+  assert.equal(granitZWyprzedazy({ nazwa: 'Granit look', kategoria: 'konglomerat' }), false);
+  assert.equal(granitZWyprzedazy({ nazwa: 'Kwarco-granit biały' }), false);
+  assert.equal(granitZWyprzedazy(null), false);
+});
+
+test('rodzaj parapetu: brak odpowiedzi to pytanie, a przy sporze wygrywa zewnętrzny', () => {
+  assert.equal(uzgodnijRodzaj(null, {}), null);
+  assert.equal(uzgodnijRodzaj('wewnetrzny', {}), 'wewnetrzny');
+  assert.equal(uzgodnijRodzaj(null, { parapet: 'wewnetrzny' }), 'wewnetrzny');
+  assert.equal(uzgodnijRodzaj('zewnetrzny', { parapet: 'wewnetrzny' }), 'zewnetrzny');
+  assert.equal(uzgodnijRodzaj('wewnetrzny', { parapet: 'zewnetrzny' }), 'zewnetrzny');
+  assert.equal(uzgodnijRodzaj(null, { parapet_zewnetrzny: true }), 'zewnetrzny');
+});
+
+test('nota o granicie jest na wycenie parapetu zewnętrznego i tylko tam', () => {
+  const z = licz(PARAPETY, opcjeZeSzczegolow({ zewnetrzny: true }, 'parapet'));
+  assert.match(notaParapetu(z), /granit/);
+  assert.equal(notaParapetu(licz(PARAPETY, opcjeZeSzczegolow({}, 'parapet'))), null);
+  assert.equal(notaParapetu(licz([{ gl: 60, dl: 300 }], opcjeZeSzczegolow({ zewnetrzny: true }, 'kuchnia'))), null);
+});
+
+test('teksty dla klienta mówią o obu parapetach i nie używają słowa „rabat"', () => {
+  assert.match(ZASADA_PARAPETU, /zewnętrzne[^.]*wyłącznie z granitu/);
+  assert.match(ZASADA_PARAPETU, /Wewnętrzne[^.]*każdego/);
+  for (const t of [ZASADA_PARAPETU, ODMOWA_NIEGRANITU]) assert.doesNotMatch(t, /rabat/i);
+});
+
+/* Funkcja bez podłączenia to połowa roboty (30.08.2026) — sprawdzamy źródło. */
+const zrodlo = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const czat = zrodlo('src/app/czat.js');
+const pom = zrodlo('src/app/pomocnicy.js');
+
+test('kreator pyta o rodzaj parapetu przed materiałem i nie pyta drugi raz w szczegółach', () => {
+  const kolejnosc = ['pomocnikPomieszczenie(wybrano)', 'pomocnikTypParapetu(wybrano)', 'pomocnikRodzaj(wybrano)'].map((s) => czat.indexOf(s));
+  assert.ok(kolejnosc.every((i) => i > 0) && kolejnosc[0] < kolejnosc[1] && kolejnosc[1] < kolejnosc[2], String(kolejnosc));
+  assert.doesNotMatch(pom, /'Rodzaj parapetu'/);
+  assert.match(pom, /pomocnikTypParapetu[\s\S]{0,1600}ZASADA_PARAPETU\)/);
+});
+
+test('blokada niegranitu stoi na każdej ścieżce wyceny', () => {
+  const cialo = (od, doo) => czat.slice(czat.indexOf(od), czat.indexOf(doo));
+  assert.match(cialo('async function policzWycene', 'async function wycenaZMagazynu'), /odmowNiegranitu\(\)/);
+  assert.match(cialo('async function wycenaZMagazynu', 'function pokazWyborPlyty'), /!jestGranit\(odp\.plyta\)/);
+  assert.match(cialo('async function szukajPlyt', 'async function podajKodRecznie'), /zKodem\.filter\(jestGranit\)/);
+  assert.match(cialo('async function podajKodRecznie', 'function komunikatKodu'), /!jestGranit\(odp\.plyta\)/);
+  assert.match(cialo('function zapasowaWycena', 'function transkrypcja'), /granitZWyprzedazy/);
+});
+
+test('powrót do pierwszego pytania stoi przed ogólnym „pomieszczenie:"', () => {
+  assert.ok(czat.indexOf("wartosc === 'pomieszczenie:wstecz'") < czat.indexOf("wartosc.startsWith('pomieszczenie:')"));
 });

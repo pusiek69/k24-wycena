@@ -13,6 +13,7 @@
 import { kluczDekoru } from './wyprzedaz-klucz.js';
 import { FIRMY, firmaWgSlug } from '../firms/index.js';
 import { wycen } from '../engine/wycena.js';
+import { tylkoGranit, granitZWyprzedazy } from './parapet-materialy.js';
 
 /** Slug pseudo-firmy. Musi być stały — kreator porównuje po nim `stan.firma`. */
 export const SLUG = 'wyprzedaz';
@@ -387,8 +388,12 @@ export function resztkaNaParapet(w, plyty) {
   if (!w?.ok || w.firma?.slug === SLUG) return null;
   if (!String(w.opcje?.pomieszczenie || '').toLowerCase().startsWith('parapet')) return null;
 
+  // Na zewnątrz wyłącznie granit — także z resztki (29.12.2026).
+  const naZewnatrz = tylkoGranit(w.opcje.pomieszczenie, w.opcje.parapet);
+
   let najlepsza = null;
   for (const p of doPokazania(plyty)) {
+    if (naZewnatrz && !granitZWyprzedazy(p)) continue;
     const dekor = kluczDekoru(p);
     const alt = wycen(firmaDlaPlyty(plyty, dekor), {
       dekor,

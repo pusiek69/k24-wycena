@@ -21,6 +21,7 @@ import { MAKS_ETYKIETA, PODPOWIEDZI_ETYKIET, czystaEtykieta } from './etykiety-o
 import { podlaczPodglad, elementyWzoru } from './podglad-wzoru.js';
 import { grupujPoKolorze } from './kolory-dekorow.js';
 import { sztuki, MAKS_SZTUK } from '../engine/pakowanie.js';
+import { ZASADA_PARAPETU, TYLKO_GRANIT, POPULARNE_GRANITY } from './parapet-materialy.js';
 
 /**
  * POMOCNICY — kreator wtopiony w rozmowę.
@@ -92,7 +93,7 @@ export function pomocnikPomieszczenie(wyslij) {
     {
       id: 'parapet',
       nazwa: 'Parapet',
-      krotki: 'Wewnętrzny parapet okienny, jeden lub kilka.',
+      krotki: 'Wewnętrzny albo zewnętrzny, jeden lub kilka.',
       opis: 'Pytamy tylko o wymiary, liczbę sztuk i montaż. Można odebrać samemu.',
       wiadomosc: 'Potrzebuję parapetu.',
     },
@@ -119,6 +120,78 @@ export function pomocnikPomieszczenie(wyslij) {
     )
   );
 }
+
+/**
+ * 0a. Wewnętrzny czy zewnętrzny — tylko po karcie „Parapet".
+ *
+ * Do 29.12.2026 to pytanie stało na końcu, w szczegółach. Od rodzaju zależy
+ * jednak materiał (na zewnątrz wyłącznie granit), więc musi paść PRZED nim —
+ * inaczej klient wybrałby konglomerat i dopiero na końcu usłyszał, że nie wolno.
+ */
+export function pomocnikTypParapetu(wyslij) {
+  const wybory = [
+    {
+      id: 'wewnetrzny',
+      nazwa: 'Wewnętrzny',
+      krotki: 'Z każdego naszego materiału.',
+      opis: 'Od strony pokoju: konglomerat, spiek, granit, marmur albo kwarcyt.',
+      wiadomosc: 'Parapet wewnętrzny.',
+    },
+    {
+      id: 'zewnetrzny',
+      nazwa: 'Zewnętrzny',
+      krotki: 'Wyłącznie z granitu.',
+      opis: 'Na elewacji, od strony ulicy. Granit znosi mróz i deszcz.',
+      wiadomosc: 'Parapet zewnętrzny, z granitu.',
+    },
+  ];
+
+  return ramka(
+    // Dopytanie do pierwszego kroku, nie krok siódmy — licznik stoi na 1.
+    { tytul: 'Parapet wewnętrzny czy zewnętrzny?', krok: 'pomieszczenie' },
+    h('p', { class: 'pom-podpowiedz' }, ZASADA_PARAPETU),
+    h(
+      'div',
+      { class: 'pom-karty' },
+      wybory.map((p) =>
+        h(
+          'button',
+          { class: 'pom-karta', type: 'button', onclick: () => wyslij('parapet:' + p.id, p.wiadomosc) },
+          h('span', { class: 'pom-karta-nazwa' }, p.nazwa),
+          h('span', { class: 'pom-karta-typ' }, p.krotki),
+          h('span', { class: 'pom-karta-opis' }, p.opis)
+        )
+      )
+    ),
+    h(
+      'button',
+      {
+        class: 'pom-pomin',
+        type: 'button',
+        onclick: () => wyslij('pomieszczenie:wstecz', 'Chcę jeszcze raz wybrać: kuchnia, łazienka czy parapet.'),
+      },
+      '← Kuchnia, łazienka czy parapet?'
+    )
+  );
+}
+
+/**
+ * Powrót z wyboru materiału. Przy parapecie zewnętrznym „inny rodzaj
+ * kamienia" nie istnieje, więc wracamy do pytania, które to ograniczyło.
+ */
+const wsteczZMaterialu = (wyslij, granit) =>
+  h(
+    'button',
+    {
+      class: 'pom-pomin',
+      type: 'button',
+      onclick: () =>
+        granit
+          ? wyslij('parapet:wstecz', 'Chcę jeszcze raz wybrać: parapet wewnętrzny czy zewnętrzny.')
+          : wyslij('rodzaj:wstecz', 'Jednak wolę zobaczyć inny rodzaj kamienia.'),
+    },
+    granit ? '← Wewnętrzny czy zewnętrzny?' : '← Inny rodzaj kamienia'
+  );
 
 /**
  * 1. Rodzaj kamienia — drugi krok.
@@ -174,8 +247,12 @@ export function pomocnikRodzaj(wyslij) {
   );
 }
 
-/** 2. Kolekcja — firmy z wybranego rodzaju kamienia. */
-export function pomocnikMaterial(wyslij, rodzaj) {
+/**
+ * 2. Kolekcja — firmy z wybranego rodzaju kamienia.
+ *
+ * `granit` = parapet zewnętrzny; `plyty` są wtedy już przesiane do granitu.
+ */
+export function pomocnikMaterial(wyslij, rodzaj, { granit = false, plyty = plytyWyprzedazy() } = {}) {
   const firmy = rodzaj ? FIRMY.filter((f) => rodzajMaterialu(f) === rodzaj) : FIRMY;
   const opisRodzaju = RODZAJE.find((r) => r.id === rodzaj);
 
@@ -193,7 +270,7 @@ export function pomocnikMaterial(wyslij, rodzaj) {
    * Kafelek stoi PIERWSZY w siatce i jest wyróżniony żarem — razem z paskiem
    * nad rozmową to odpowiedź na „ciężko znaleźć wyprzedaż" (zlecenie Dawida).
    */
-  const haslo = hasloWyprzedazy(plytyWyprzedazy());
+  const haslo = hasloWyprzedazy(plyty);
   const zWyprzedazy = haslo
     ? h(
         'button',
@@ -230,6 +307,7 @@ export function pomocnikMaterial(wyslij, rodzaj) {
       tytul: opisRodzaju ? `Kolekcje — ${opisRodzaju.nazwa.toLowerCase()}` : 'Wybierz materiał',
       krok: 'material',
     },
+    granit ? h('p', { class: 'pom-podpowiedz' }, TYLKO_GRANIT) : null,
     h(
       'div',
       { class: 'pom-karty' },
@@ -243,8 +321,8 @@ export function pomocnikMaterial(wyslij, rodzaj) {
             onclick: () => wyslij(f.slug, `Interesuje mnie ${f.nazwa}.`),
           },
           h('span', { class: 'pom-karta-nazwa' }, f.nazwa),
-          h('span', { class: 'pom-karta-typ' }, f.typ),
-          h('span', { class: 'pom-karta-opis' }, f.krotki)
+          h('span', { class: 'pom-karta-typ' }, granit ? 'granit' : f.typ),
+          h('span', { class: 'pom-karta-opis' }, granit ? 'Konkretna płyta granitu z magazynu.' : f.krotki)
         )
       ),
       h(
@@ -258,15 +336,7 @@ export function pomocnikMaterial(wyslij, rodzaj) {
         h('span', { class: 'pom-karta-opis' }, 'Podpowiemy, co pasuje do Pana/Pani kuchni.')
       )
     ),
-    h(
-      'button',
-      {
-        class: 'pom-pomin',
-        type: 'button',
-        onclick: () => wyslij('rodzaj:wstecz', 'Jednak wolę zobaczyć inny rodzaj kamienia.'),
-      },
-      '← Inny rodzaj kamienia'
-    )
+    wsteczZMaterialu(wyslij, granit)
   );
 }
 
@@ -284,8 +354,8 @@ export function pomocnikMaterial(wyslij, rodzaj) {
  */
 const NA_RAZ_W_ROZMOWIE = 12;
 
-function pomocnikPlytWyprzedazy(wyslij) {
-  const plyty = doPokazania(plytyWyprzedazy());
+function pomocnikPlytWyprzedazy(wyslij, lista) {
+  const plyty = doPokazania(lista);
   if (!plyty.length) return null;
 
   const stan = { kategoria: null, typ: null, szukaj: '', ile: NA_RAZ_W_ROZMOWIE };
@@ -365,10 +435,10 @@ function pomocnikPlytWyprzedazy(wyslij) {
   }
 }
 
-export function pomocnikDekor(slug, wyslij) {
+export function pomocnikDekor(slug, wyslij, plyty = plytyWyprzedazy()) {
   // Przy wyprzedaży klient wybiera KONKRETNĄ PŁYTĘ ze zdjęciem, nie nazwę
   // wzoru z listy — tak samo jak w kreatorze (kroki.js#krokWyprzedaz).
-  if (slug === WYPRZEDAZ_SLUG) return pomocnikPlytWyprzedazy(wyslij);
+  if (slug === WYPRZEDAZ_SLUG) return pomocnikPlytWyprzedazy(wyslij, plyty);
 
   const firma = firmaWgSlug(slug);
   if (!firma || firma.trybCeny === 'reczna') return null;
@@ -734,8 +804,9 @@ export function pomocnikWymiary(wyslij, pomieszczenie = 'kuchnia') {
  * wszystko idzie jak dotąd.
  *
  * @param {{grubosci?: string[], domyslna?: string, opisy?: Record<string,string>}} [grubosc]
+ * @param {string} [rodzajParapetu]  odpowiedź z `pomocnikTypParapetu` — tu już nie pytamy
  */
-export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia', grubosc = {}) {
+export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia', grubosc = {}, rodzajParapetu = 'wewnetrzny') {
   const parapet = pomieszczenie === 'parapet';
   const lazienka = pomieszczenie === 'lazienka';
   const grubosci = Array.isArray(grubosc.grubosci) ? grubosc.grubosci.map(String) : [];
@@ -746,7 +817,7 @@ export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia', grubosc = {
     indukcja: 'nakładana',
     otwory: 1,
     dostawa: 'montaz',
-    parapet: 'wewnętrzny',
+    parapet: rodzajParapetu === 'zewnetrzny' ? 'zewnętrzny' : 'wewnętrzny',
     grubosc: grubosci.includes(String(grubosc.domyslna)) ? String(grubosc.domyslna) : grubosci[0],
   };
 
@@ -877,15 +948,7 @@ export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia', grubosc = {
     { tytul: 'Kilka szczegółów i liczymy', krok: 'szczegoly' },
     gruboscGrupa,
     ...(parapet
-      ? [
-          grupa(
-            'Rodzaj parapetu',
-            'parapet',
-            ['wewnętrzny', 'zewnętrzny'],
-            'Wewnętrzny — od strony pokoju. Zewnętrzny — na elewacji, od strony ulicy.'
-          ),
-          montaz,
-        ]
+      ? [montaz]
       : lazienka
       ? [
           grupa('Umywalka', 'zlew', ['podwieszana', 'nablatowa']),
@@ -938,8 +1001,10 @@ export function pomocnikSzczegoly(wyslij, pomieszczenie = 'kuchnia', grubosc = {
  * „kamień naturalny", szedł prosto do wymiarów i nie miał jak wskazać płyty —
  * a bez wskazanej płyty nie policzymy wyceny.
  */
-export function pomocnikKamien(szukaj, podajKod, wyslij) {
-  const POPULARNE = ['Calacatta', 'Taj Mahal', 'Verde Guatemala', 'Nero Assoluto', 'Patagonia'];
+export function pomocnikKamien(szukaj, podajKod, wyslij, granit = false) {
+  const POPULARNE = granit
+    ? POPULARNE_GRANITY
+    : ['Calacatta', 'Taj Mahal', 'Verde Guatemala', 'Nero Assoluto', 'Patagonia'];
 
   const poleKod = h('input', {
     class: 'pom-pole pom-pole-kod',
@@ -974,7 +1039,7 @@ export function pomocnikKamien(szukaj, podajKod, wyslij) {
   const poleNazwa = h('input', {
     class: 'pom-pole pom-pole-kamien',
     type: 'search',
-    placeholder: 'np. Calacatta',
+    placeholder: granit ? 'np. Star Galaxy' : 'np. Calacatta',
     'aria-label': 'Nazwa kamienia',
   });
   const zNazwy = () => {
@@ -990,7 +1055,8 @@ export function pomocnikKamien(szukaj, podajKod, wyslij) {
   });
 
   return ramka(
-    'Wybierz płytę w magazynie',
+    granit ? 'Wybierz płytę granitu w magazynie' : 'Wybierz płytę w magazynie',
+    granit ? h('p', { class: 'pom-podpowiedz' }, TYLKO_GRANIT) : null,
     /*
      * Instrukcja idzie PIERWSZA i mówi wprost, skąd wziąć kod. Wcześniej krok
      * pytał od razu o nazwę kamienia, a klient nie miał skąd wiedzieć, że
@@ -999,7 +1065,7 @@ export function pomocnikKamien(szukaj, podajKod, wyslij) {
     h(
       'ol',
       { class: 'pom-kroki' },
-      h('li', {}, 'Wejdź na magazyn i obejrzyj płyty — poniżej wybierz rodzaj kamienia.'),
+      h('li', {}, granit ? 'Wejdź na magazyn i obejrzyj płyty granitu.' : 'Wejdź na magazyn i obejrzyj płyty — poniżej wybierz rodzaj kamienia.'),
       h('li', {}, 'Znajdź płytę, która Ci się podoba.'),
       h(
         'li',
@@ -1012,7 +1078,7 @@ export function pomocnikKamien(szukaj, podajKod, wyslij) {
     h(
       'div',
       { class: 'pom-magazyn' },
-      RODZAJE_KAMIENIA.map((r) =>
+      RODZAJE_KAMIENIA.filter((r) => !granit || r.id === 'granit').map((r) =>
         h(
           'a',
           {
@@ -1056,17 +1122,7 @@ export function pomocnikKamien(szukaj, podajKod, wyslij) {
     ),
     // Wstecz z wyszukiwarki kamienia (26.10.2026): przy naturalnym kolekcja
     // ustawia się skrótem, więc powrót idzie od razu na rodzaj kamienia.
-    wyslij
-      ? h(
-          'button',
-          {
-            class: 'pom-pomin',
-            type: 'button',
-            onclick: () => wyslij('rodzaj:wstecz', 'Jednak wolę zobaczyć inny rodzaj kamienia.'),
-          },
-          '← Inny rodzaj kamienia'
-        )
-      : null,
+    wyslij ? wsteczZMaterialu(wyslij, granit) : null,
     h(
       'button',
       {

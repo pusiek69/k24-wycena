@@ -58,3 +58,9 @@ test('blat kuchenny nie dostaje podpowiedzi o resztce', () => {
   const w = parapet([{ gl: 25, dl: 120 }], 'kuchnia');
   assert.equal(resztkaNaParapet(w, [resztka()]), null);
 });
+
+test('parapet zewnętrzny: podpowiadamy wyłącznie resztkę granitu', () => {
+  const w = wycen(firma, { dekor, grubosc, odcinki: [{ gl: 25, dl: 120 }], opcje: opcjeZeSzczegolow({ zewnetrzny: true }, 'parapet') });
+  assert.equal(resztkaNaParapet(w, [resztka()]), null);
+  assert.match(resztkaNaParapet(w, [resztka({ nazwa: 'Granit Impala', kategoria: 'naturalny' })]), /Granit Impala/);
+});

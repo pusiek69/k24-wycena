@@ -50,7 +50,7 @@ test('każdy poziom drzewka ma przycisk wstecz w pomocniku', () => {
   // marka → rodzaj (istniejące — regresja)
   assert.match(pom, /rodzaj:wstecz/);
   // kamień naturalny (wyszukiwarka płyt) też ma wyjście wstecz
-  assert.match(pom, /pomocnikKamien[\s\S]{0,4000}(rodzaj|material):wstecz/, 'pomocnikKamien bez drogi powrotu');
+  assert.match(pom, /export function pomocnikKamien[\s\S]{0,5000}wsteczZMaterialu\(wyslij/, 'pomocnikKamien bez drogi powrotu');
 });
 
 test('wymiary i szczegóły mają dyskretne „zmień materiał" bez restartu', () => {
